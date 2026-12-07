@@ -10,7 +10,7 @@ endif()
 
 include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 
-# Embedded firmware is performance-sensitive (interpreter dispatch, software
+# Embedded firmware is performance-sensitive (interpreter dispatch, RP2350 DCP
 # double arithmetic, LCD transfers). Keep a normal Release build by default;
 # developers can still override CMAKE_BUILD_TYPE explicitly.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -25,7 +25,7 @@ set(CMAKE_CXX_STANDARD 17)
 # Keep VM float operations separately rounded, including always-inlined locals.
 add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-ffp-contract=off>")
 
-set(RMB_VERSION "0.94" CACHE STRING "Cala's Pokecom BASIC version")
+set(RMB_VERSION "1.0" CACHE STRING "Cala's Pokecom BASIC version")
 set(RMB_BUILD_NUMBER "local" CACHE STRING "Cala's Pokecom BASIC build number")
 option(RMB_ENABLE_LTO "Enable link-time optimization for release benchmarking" OFF)
 option(RMB_EDITOR_PERF "Enable editor latency counters and serial summary" OFF)
@@ -51,6 +51,8 @@ endif()
 add_executable(retrominibasic_picocalc
     src/main.cpp
     src/core/line_editor.cpp
+    src/core/kana_dictionary.cpp
+    src/core/font_cache.cpp
     src/core/editor_model.cpp
     src/core/psram_editor_history.cpp
     src/core/full_screen_editor.cpp
@@ -60,16 +62,30 @@ add_executable(retrominibasic_picocalc
     src/core/audio_engine.cpp
     src/core/bluetooth_hid_keyboard_core.cpp
     src/core/bluetooth_device_registry.cpp
+    src/core/bluetooth_opp_core.cpp
+    src/core/bluetooth_files_ui.cpp
+    src/platform/picocalc/bluetooth_files.cpp
     src/core/basic_compiler.cpp
     src/core/compiled_cache.cpp
     src/core/vm.cpp
     src/core/graphics_text.cpp
     src/core/image_io.cpp
+    src/core/development_crypto.cpp
+    src/core/web_update_core.cpp
+    src/core/firmware_signing_key.cpp
+    third_party/monocypher/monocypher.c
+    third_party/monocypher/monocypher-ed25519.c
+    src/core/https_client.cpp
+    src/core/firmware_download.cpp
+    src/platform/picocalc/https_client.cpp
+    src/platform/picocalc/web_firmware_update.cpp
+    src/core/uf2_update.cpp
+    src/platform/picocalc/firmware_update.cpp
+    src/core/update_progress.cpp
     src/core/repl.cpp
     src/core/xmodem.cpp
     src/core/ymodem.cpp
     src/core/safe_file.cpp
-    src/core/http_file_server_core.cpp
     src/core/transfer_file.cpp
     src/platform/picocalc/platform.cpp
     src/platform/picocalc/psram.cpp
@@ -88,19 +104,27 @@ add_executable(retrominibasic_picocalc
     src/platform/picocalc/bluetooth_hid_ble_keyboard.cpp
     src/platform/picocalc/bluetooth_device_registry_storage.cpp
     src/platform/picocalc/unified_keyboard.cpp
-    src/platform/picocalc/file_server.cpp
     src/platform/picocalc/storage.cpp
+    src/platform/picocalc/kana_dictionary_service.cpp
+    src/platform/picocalc/font_service.cpp
 )
+
+# Pico SDK's compact printf intentionally limits floating conversion to nine
+# significant digits. v0.97 Double PRINT and STR$ require the full 17 digits,
+# so use the toolchain C library implementation for this firmware target.
+pico_set_printf_implementation(retrominibasic_picocalc compiler)
 
 target_include_directories(retrominibasic_picocalc PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/include
+    ${CMAKE_CURRENT_LIST_DIR}/third_party/monocypher
     ${CMAKE_CURRENT_LIST_DIR}/third_party/minimp3
 )
 
 # Keep reproducible SRAM and static stack evidence in CI artifacts.
 target_compile_options(retrominibasic_picocalc PRIVATE -fstack-usage)
 target_link_options(retrominibasic_picocalc PRIVATE
-    "-Wl,-Map=${CMAKE_BINARY_DIR}/retrominibasic_picocalc.map")
+    "-Wl,-Map=${CMAKE_BINARY_DIR}/retrominibasic_picocalc.map"
+    "-Wl,-T,${CMAKE_CURRENT_LIST_DIR}/tools/firmware_flash_guard.ld")
 
 if(RMB_ENABLE_LTO)
     include(CheckIPOSupported)
@@ -115,7 +139,13 @@ if(RMB_ENABLE_LTO)
     endif()
 endif()
 
+set(CPB_UPDATE_CHANNEL "development" CACHE STRING "Firmware update channel identity: development or stable")
+if(NOT CPB_UPDATE_CHANNEL MATCHES "^(development|stable)$")
+    message(FATAL_ERROR "Invalid CPB_UPDATE_CHANNEL")
+endif()
 target_compile_definitions(retrominibasic_picocalc PRIVATE
+    RMB_UPDATE_CHANNEL_STABLE=$<STREQUAL:${CPB_UPDATE_CHANNEL},stable>
+    PICO_STACK_SIZE=0x1000
     PICO_VFS_MAX_FAT_VOLUME=1
     PICO_VFS_MAX_MOUNTPOINT=2
     RMB_VERSION="${RMB_VERSION}"
@@ -142,6 +172,8 @@ target_link_libraries(retrominibasic_picocalc
     pico_usb_reset
     pico_unique_id
     pico_low_power
+    hardware_flash
+    pico_multicore
     hardware_clocks
     hardware_spi
     hardware_i2c
@@ -153,6 +185,7 @@ target_link_libraries(retrominibasic_picocalc
     pico_btstack_classic
     pico_btstack_ble
     pico_rand
+    pico_mbedtls
     blockdevice_sd
     filesystem_fat
     filesystem_vfs
@@ -186,3 +219,8 @@ option(RMB_STAGE5_INTEGER_FOR_EXPERIMENT "EXPERIMENTAL integer FOR; NOT FOR RELE
 if(RMB_STAGE5_INTEGER_FOR_EXPERIMENT)
     target_compile_definitions(retrominibasic_picocalc PRIVATE RMB_STAGE5_INTEGER_FOR_EXPERIMENT=1)
 endif()
+
+
+# RAM updater loops must not be transformed into out-of-line libc calls.
+set_source_files_properties(src/core/uf2_update.cpp src/core/update_progress.cpp src/platform/picocalc/firmware_update.cpp
+    PROPERTIES COMPILE_OPTIONS "-fno-tree-loop-distribute-patterns")

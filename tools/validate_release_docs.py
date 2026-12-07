@@ -1,4 +1,4 @@
-"""Validate current v0.94 manuals and immutable v0.92 historical release evidence."""
+"""Validate current manuals and immutable v0.92 historical release evidence."""
 
 from pathlib import Path
 import hashlib
@@ -25,7 +25,7 @@ def main() -> None:
         r'set\(RMB_VERSION "([^"\n]+)"',
         (ROOT / "CMakeLists.txt").read_text(encoding="utf-8"),
     ).group(1)
-    assert firmware == "0.94", firmware
+    assert firmware in ("0.97", "0.98", "0.99", "1.0"), firmware
 
     il = (ROOT / "include/il.hpp").read_text(encoding="utf-8")
     for name, value in {
@@ -42,11 +42,22 @@ def main() -> None:
         assert source.is_file() and "## Version 0.92" in source.read_text(encoding="utf-8"), source
 
     manifest = json.loads((ROOT / "docs/manuals-manifest.json").read_text(encoding="utf-8"))
-    assert manifest["version"] == firmware and len(manifest["manuals"]) == 3
+    manual_version=manifest["version"]
+    if firmware in ("0.99", "1.0"):
+        guide=(ROOT/f"docs/v{firmware}-web-update-user-guide-ja.md").read_text()
+        assert manual_version==firmware
+        assert all(token in guide for token in ("Update via Web", "Update from SD", "Stable Release", "Development Build", "BOOTSEL", "Cancel"))
+    elif firmware=="0.98":
+        guide=(ROOT/"docs/v0.98-stage1-2-user-guide-ja.md").read_text()
+        assert manual_version==firmware and all(token in guide for token in ("Update CPB","Preview BMP","TEXT16","BOOTSEL"))
+        for token in ("Bluetooth", "Send via Bluetooth", "Receive via Bluetooth", "Tab", "Preview BMP"):
+            assert token in (ROOT/"docs/system-manual-ja.md").read_text(), token
+    else: assert manual_version==firmware
+    assert len(manifest["manuals"])==3
     assert digest(ROOT / manifest["generator"]) == manifest["generator_sha256"]
     for manual in manifest["manuals"]:
         source, output = ROOT / manual["source"], ROOT / manual["output"]
-        assert f"## Version {firmware}" in source.read_text(encoding="utf-8")
+        assert f"## Version {manual_version}" in source.read_text(encoding="utf-8")
         assert digest(source) == manual["source_sha256"]
         assert digest(output) == manual["output_sha256"]
         assert output.read_bytes().startswith(b"%PDF-")
@@ -78,8 +89,8 @@ def main() -> None:
 
     reference = (ROOT / "docs/programming-reference-ja.md").read_text(encoding="utf-8")
     for phrase in (
-        "LOG(x) changed from natural logarithm to base-10 logarithm",
-        "真のINTEGER型や`A%`はありません", "RETURN - Classic GOSUB return",
+        "LOG`は底10の常用対数、`LN`は自然対数",
+        "signed int32", "RETURN - Classic GOSUB return",
         "RETURN expression - Structured FUNCTION return", "Direct modeは非対応",
     ):
         assert phrase in reference, phrase
@@ -91,11 +102,15 @@ def main() -> None:
     ):
         assert (ROOT / required).is_file(), required
 
-    assert "format 6" in system and "format 3" not in system
+    if firmware == "1.0":
+        for suffix in ("release-notes", "known-limitations", "release-checklist"):
+            assert (ROOT / f"docs/release/v{firmware}-{suffix}.md").is_file(), suffix
+
+    assert "format 10" in system and "format 3" not in system
     for phrase in ("LOADIMAGE", "SAVEIMAGE", "SAVE IMAGE", "INFO", "LASTERROR", "auto"):
         assert phrase in reference or phrase in system, phrase
     subprocess.run([sys.executable, str(ROOT / "tools/validate_manual_reference.py")], check=True)
-    print("v0.94 release documentation and immutable v0.92 evidence: PASS")
+    print(f"v{firmware} integration documentation and immutable v0.92 evidence: PASS")
 
 
 

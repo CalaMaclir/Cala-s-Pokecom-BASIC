@@ -18,6 +18,7 @@ int pointer_failures = 0, read_failures = 0;
 int short_reads = 0;
 int write_failure_code = PICO_ERROR_TIMEOUT;
 std::uint8_t bios_version_reply = 0x16, bios_header_reply = 0;
+std::uint8_t battery_reply = 0x50;
 bool controller_missing = false, tx_fifo_full = false;
 bool sda_forced_low = false, scl_forced_low = false;
 int i2c_init_calls = 0, i2c_write_calls = 0, i2c_read_calls = 0;
@@ -33,6 +34,7 @@ void reset_fake_hardware() {
     short_reads = 0;
     write_failure_code = PICO_ERROR_TIMEOUT;
     bios_version_reply = 0x16; bios_header_reply = 0;
+    battery_reply = 0x50;
     controller_missing = tx_fifo_full = false;
     sda_forced_low = scl_forced_low = false;
     i2c_init_calls = i2c_write_calls = i2c_read_calls = 0;
@@ -66,6 +68,7 @@ int i2c_write_timeout_us(i2c_inst_t*, std::uint8_t device,
     if (length == 1) {
         selected_register = data[0];
         response[0] = selected_register; response[1] = 0x50;
+        if (selected_register == 0x0b) response[1] = battery_reply;
         if (selected_register == 0x01) {
             response[0] = bios_header_reply; response[1] = bios_version_reply;
         }

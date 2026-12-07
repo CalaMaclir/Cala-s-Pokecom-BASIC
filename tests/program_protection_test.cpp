@@ -1,3 +1,4 @@
+#define CPB_SERIAL_CONSOLE_FIXTURE 1
 #include "language93_test_support.hpp"
 #include "input_hotkeys.hpp"
 #include <fstream>
@@ -30,6 +31,30 @@ static std::string source(rmb::Repl& repl) {
 }
 static void command(rmb::Repl& repl,const char* text) {
     std::vector<char> input(text,text+std::strlen(text)+1);repl.process_line(input.data());
+}
+// Follow the production popup's rendered catalog by action label. New menu
+// entries must not silently redirect the Save/Undo protection scenario to a
+// different action, nor leave an exhausted key queue cancelling forever.
+static void append_editor_action(const char* action,std::initializer_list<int> after) {
+    std::size_t title=ui_popup_texts.size();
+    while(title && ui_popup_texts[title-1].find("EDITOR MENU")!=0) --title;
+    assert(title>0);
+    int selected=-1,target=-1,index=0;
+    for(std::size_t at=title;at<ui_popup_texts.size();++at) {
+        const auto& text=ui_popup_texts[at];
+        if(text.find("UP/DOWN ENTER ESC BACK")==0) break;
+        assert(text.size()>=2);
+        auto label=text.substr(2);
+        while(!label.empty() && label.back()==' ')label.pop_back();
+        if(text[0]=='>')selected=index;
+        if(label==action)target=index;
+        ++index;
+    }
+    assert(selected>=0 && target>=0);
+    const int direction=target<selected?0xb5:0xb6;
+    editor_keys.insert(editor_keys.end(),static_cast<std::size_t>(std::abs(target-selected)),direction);
+    editor_keys.push_back('\n');
+    editor_keys.insert(editor_keys.end(),after);
 }
 int main() {
     using namespace rmb;
@@ -114,9 +139,30 @@ int main() {
         FullScreenEditor navigation(repl.program_,repl.current_filename_,sizeof(repl.current_filename_),repl.program_dirty_);
         assert(navigation.run().action==EditorExitAction::Run&&!repl.program_modified());
         // Save -> edit -> Undo to the saved identity clears dirty; Redo restores it.
-        keys({0xd5,'2',0x81,'3',0x84,input_hotkeys::Run});
+        keys({0xd5,'2',0xd2});
+        bool unavailable=false,save_selected=false;
+        ui_before_key=[&] {
+            if(editor_key_index==3 && !save_selected) {
+                append_editor_action("Save",{'3',0x84,input_hotkeys::Run});
+                save_selected=true;
+            }
+            for(const auto& row:ui_rows)
+                unavailable=unavailable || row.text.find("UNDO REQUIRES PICOCALC PSRAM")!=std::string::npos;
+        };
         FullScreenEditor undo(repl.program_,repl.current_filename_,sizeof(repl.current_filename_),repl.program_dirty_);
-        assert(undo.run().action==EditorExitAction::Run&&!repl.program_modified());
+        assert(undo.run().action==EditorExitAction::Run);
+        assert(save_selected);
+        ui_before_key=nullptr;
+        if(psram::info().available) {
+            assert(!repl.program_modified());
+            assert(source(repl)=="PRINT 12\n");
+        } else {
+            // No-PSRAM claim failures now match production. Undo stays
+            // unavailable and must preserve the unsaved source and dirty flag.
+            assert(repl.program_modified());
+            assert(source(repl)=="PRINT 123\n");
+            assert(unavailable);
+        }
         keys({0xd5,'3',0x84,0x89,input_hotkeys::Run});
         FullScreenEditor redo(repl.program_,repl.current_filename_,sizeof(repl.current_filename_),repl.program_dirty_);
         assert(redo.run().action==EditorExitAction::Run&&repl.program_modified());

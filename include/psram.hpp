@@ -15,10 +15,12 @@ enum class Client : std::uint8_t {
     DirectState,
     CompiledCache,
     AudioCache,
-    Diagnostic
+    Diagnostic,
+    FontCache,
+    TextOverlay
 };
 
-constexpr std::size_t kAllocatableClientCount = 6;
+constexpr std::size_t kAllocatableClientCount = 8;
 
 struct AllocationInfo {
     bool active = false;

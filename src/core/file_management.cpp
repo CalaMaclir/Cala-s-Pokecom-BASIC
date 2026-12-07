@@ -1,3 +1,4 @@
+#include "storage.hpp"
 #include "file_management.hpp"
 
 #include <cerrno>
@@ -123,6 +124,7 @@ Result rename_file(
     struct stat value = {};
     if (stat(new_path, &value) == 0) return Result::AlreadyExists;
     if (errno != ENOENT) return Result::IoError;
+    storage::notify_content_write(old_name, new_name);
     return std::rename(old_path, new_path) == 0
         ? Result::Success : Result::IoError;
 }
@@ -142,6 +144,7 @@ Result delete_file(
     if (!path_for(root, name, path, sizeof(path))) return Result::InvalidName;
     const Result source = inspect_regular(path);
     if (source != Result::Success) return source;
+    storage::notify_content_write(name);
     return std::remove(path) == 0 ? Result::Success : Result::IoError;
 }
 
@@ -153,6 +156,7 @@ Result create_directory(const char* root, const char* name, Access access) {
     if (intrinsically_protected(name)) return Result::Protected;
     char path[192] = {};
     if (!path_for(root, name, path, sizeof(path))) return Result::InvalidName;
+    storage::notify_content_write(name);
     if (mkdir(path, 0777) == 0) return Result::Success;
     return errno == EEXIST ? Result::AlreadyExists : Result::IoError;
 }
@@ -171,6 +175,7 @@ Result delete_directory(const char* root, const char* name,
     if (stat(path, &st) != 0) return errno == ENOENT ? Result::NotFound : Result::IoError;
     if (!S_ISDIR(st.st_mode)) return Result::NotDirectory;
     // rmdir is atomic and never recursively removes a user's directory tree.
+    storage::notify_content_write(name);
     if (rmdir(path) == 0) return Result::Success;
     return errno == ENOTEMPTY || errno == EEXIST ? Result::DirectoryNotEmpty : Result::IoError;
 }
@@ -197,6 +202,7 @@ Result rename_directory(const char* root, const char* old_name,
     if (!S_ISDIR(st.st_mode)) return Result::NotDirectory;
     if (stat(new_path, &st) == 0) return Result::AlreadyExists;
     if (errno != ENOENT) return Result::IoError;
+    storage::notify_content_write(old_name, new_name);
     return std::rename(old_path, new_path) == 0 ? Result::Success : Result::IoError;
 }
 

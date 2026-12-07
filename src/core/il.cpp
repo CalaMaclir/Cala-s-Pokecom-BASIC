@@ -1,5 +1,6 @@
 #include "il.hpp"
 #include "local_numeric_fusion.hpp"
+#include "typed_numeric.hpp"
 
 #include <cstring>
 #include <cstdlib>
@@ -10,6 +11,8 @@ bool validate_compiled_program(const CompiledProgram& p) {
     if(p.code_count>kMaxOps||p.number_count>kNumberPoolSize||p.string_used<1||
        p.string_used>kStringPoolSize||p.symbol_count>kMaxSymbols||p.line_count>4096||
        p.source_row_count>1024||p.function_count>kMaxUserFunctions||
+       p.double_count>kNumberPoolSize||p.integer_count>kNumberPoolSize||
+       (p.double_count&&!p.double_pool)||(p.integer_count&&!p.integer_pool)||
        p.data_count>kMaxDataItems||p.data_count>p.data_capacity||p.data_capacity>kMaxDataItems||
        (p.data_capacity&&!p.data_items)||
        (p.function_count&&!p.functions)||(p.source_row_count&&!p.source_rows)||
@@ -17,14 +20,16 @@ bool validate_compiled_program(const CompiledProgram& p) {
     for(std::size_t i=0;i<p.function_count;++i) {
         const auto& fn=p.functions[i];
         if(fn.local_count>kMaxFunctionLocals||fn.parameter_count>kMaxFunctionParameters||
-           fn.parameter_count>fn.local_count||fn.numeric_local_count+fn.string_local_count!=fn.local_count||
+           fn.parameter_count>fn.local_count||fn.numeric_local_count+fn.double_local_count+fn.integer_local_count+fn.string_local_count!=fn.local_count||
            (fn.local_count&&!fn.locals)||fn.entry_pc<0||fn.end_pc<=fn.entry_pc||
            static_cast<std::size_t>(fn.end_pc)>p.code_count||!std::memchr(fn.name,0,sizeof(fn.name)))return false;
         if(i&&p.functions[i-1].end_pc>fn.entry_pc)return false;
         for(std::size_t j=0;j<fn.local_count;++j) {
             const auto& local=fn.locals[j];
-            if(local.slot>=(local.symbol.is_string?fn.string_local_count:fn.numeric_local_count)||
-               !std::memchr(local.symbol.name,0,kSymbolNameLength))return false;
+            if(!std::memchr(local.symbol.name,0,kSymbolNameLength)||
+               local.slot>=fn.slots(local.symbol.type)||
+               local.symbol.type!=type_from_name(local.symbol.name)||
+               local.symbol.is_string!=(local.symbol.type==ValueType::String))return false;
         }
     }
     for(std::size_t i=0;i<p.data_count;++i) {
@@ -33,7 +38,9 @@ bool validate_compiled_program(const CompiledProgram& p) {
         else if(item.type()==1) {
             if(item.index()>=p.string_used||
                !std::memchr(p.string_pool+item.index(),0,p.string_used-item.index()))return false;
-        } else return false;
+        } else if(item.type()==2) {if(item.index()>=p.double_count)return false;}
+        else if(item.type()==3) {if(item.index()>=p.integer_count)return false;}
+        else return false;
     }
     auto pc=[&](int n){return n>=0&&static_cast<std::size_t>(n)<p.code_count;};
     auto slot=[&](int n){return n>=0&&static_cast<std::size_t>(n)<p.symbol_count;};
@@ -55,7 +62,7 @@ bool validate_compiled_program(const CompiledProgram& p) {
     }
     for(std::size_t i=0;i<p.code_count;++i) {
         const auto& op=p.code[i];
-        if(static_cast<unsigned>(op.code)>static_cast<unsigned>(OpCode::HALT))return false;
+        if(static_cast<unsigned>(op.code)>static_cast<unsigned>(OpCode::LAST))return false;
         const FunctionInfo* fn=nullptr;
         if(op.code>=OpCode::LOAD_LOCAL_NUM&&op.code<=OpCode::LOCAL_GRAY_PSET_MUL_INT&&
            op.code!=OpCode::CALL_USER&&op.code!=OpCode::RETURN_USER&&op.code!=OpCode::FUNCTION_FALLTHROUGH) {
@@ -64,6 +71,79 @@ bool validate_compiled_program(const CompiledProgram& p) {
             if(!fn)return false;
         }
         switch(op.code) {
+        case OpCode::ERROR_MARK:
+            if(op.b||op.s||op.flags||op.a<=static_cast<int>(i)||static_cast<std::size_t>(op.a)>p.code_count)return false;
+            break;
+        case OpCode::ERROR_ON:
+            if(p.source_mode!=ProgramSourceMode::ClassicNumbered||op.b||op.s||op.flags||(op.a!=-1&&!pc(op.a)))return false;
+            break;
+        case OpCode::ERROR_RESUME:
+            if(p.source_mode!=ProgramSourceMode::ClassicNumbered||op.b||op.flags||op.s>1||(op.a!=-1&&!pc(op.a))||(op.s&&op.a!=-1))return false;
+            break;
+        case OpCode::ERROR_TRY:
+            if(p.source_mode!=ProgramSourceMode::Structured||op.s||op.flags||!local_edge(i,op.a)||!local_edge(i,op.b)||op.a<=int(i)||op.b<op.a||p.code[op.b].code!=OpCode::ERROR_END_TRY)return false;
+            break;
+        case OpCode::ERROR_CATCH:
+            if(op.b||op.s||op.flags||!local_edge(i,op.a)||p.code[op.a].code!=OpCode::ERROR_END_TRY)return false;
+            break;
+        case OpCode::ERROR_END_TRY:
+            if(op.a||op.b||op.s||op.flags)return false;
+            break;
+        case OpCode::SCREENMODE:
+            if(op.a<0||op.a>1||op.b||op.s||op.flags)return false;
+            break;
+        case OpCode::SNAPSHOT_STR:case OpCode::PRINT_FORMAT:case OpCode::FILE_EOF:
+            if(op.a||op.b||op.s||op.flags)return false;
+            break;
+        case OpCode::REDIM_ARR:
+            if(!slot(op.a)||op.b<1||op.b>2||op.s||op.flags)return false;
+            break;
+        case OpCode::ERASE_ARR:
+            if(!slot(op.a)||op.b||op.s||op.flags)return false;
+            break;
+        case OpCode::ARRAY_BOUND:
+            if(!slot(op.a)||(op.b!=0&&op.b!=1)||op.s||op.flags)return false;
+            break;
+        case OpCode::FILE_OPEN:
+            if(op.a<1||op.a>3||op.b||op.s||op.flags)return false;
+            break;
+        case OpCode::FILE_CLOSE:
+            if(op.a<0||op.a>1||op.b||op.s||op.flags)return false;
+            break;
+        case OpCode::FILE_PRINT:
+            if(op.a<1||op.a>8||op.b||op.s||op.flags)return false;
+            break;
+        case OpCode::FILE_INPUT:case OpCode::FILE_LINE_INPUT:
+            if(op.a<0||op.a>3||op.b||op.s||op.flags>3||
+               (op.code==OpCode::FILE_LINE_INPUT&&(op.a!=3||op.flags!=3)))return false;
+            break;
+        case OpCode::PUSH_TYPED:
+            if(op.s||op.b||op.a<0||
+               (op.flags==static_cast<unsigned>(ValueType::Double)?static_cast<std::size_t>(op.a)>=p.double_count:
+                op.flags==static_cast<unsigned>(ValueType::Integer)?static_cast<std::size_t>(op.a)>=p.integer_count:true))return false;
+            break;
+        case OpCode::LOAD_TYPED:case OpCode::STORE_TYPED:case OpCode::INPUT_TYPED:
+        case OpCode::FOR_TYPED_INIT:case OpCode::FOR_TYPED_CHECK:case OpCode::FOR_TYPED_INCR: {
+            if((op.flags!=1&&op.flags!=2)||op.s>1)return false;
+            const bool loop=op.code==OpCode::FOR_TYPED_INIT||op.code==OpCode::FOR_TYPED_CHECK||op.code==OpCode::FOR_TYPED_INCR;
+            if(op.s) {
+                const auto f=owner(static_cast<int>(i));if(f<0)return false;
+                fn=&p.functions[f];
+                if(op.a<0||static_cast<std::size_t>(op.a)>=fn->slots(static_cast<ValueType>(op.flags)))return false;
+            } else if(!slot(op.a)||p.symbols[op.a].type!=static_cast<ValueType>(op.flags))return false;
+            if(op.code==OpCode::FOR_TYPED_CHECK&&!local_edge(i,op.b))return false;
+            if(!loop&&op.b)return false;
+            break;
+        }
+        case OpCode::NUMERIC_BINARY:
+            if(op.flags>1||op.s||op.b||op.a<0||op.a>static_cast<int>(OpCode::LAST)||!numeric_binary_opcode(static_cast<OpCode>(op.a)))return false;
+            break;
+        case OpCode::NUMERIC_UNARY:
+            if(op.flags>1||op.s||op.b||(op.a!=static_cast<int>(OpCode::NEG_NUM)&&op.a!=static_cast<int>(OpCode::NOT_NUM)))return false;
+            break;
+        case OpCode::CALL_TYPED:
+            if(op.flags>1||op.s||op.b<0||op.b>8)return false;
+            break;
         case OpCode::DUP:case OpCode::DROP:
             if(op.flags||op.s||op.a||op.b)return false;
             break;
@@ -135,6 +215,11 @@ bool validate_compiled_program(const CompiledProgram& p) {
         default:break;
         }
     }
+    for(std::size_t i=0;i<p.symbol_count;++i) {
+        const auto& symbol=p.symbols[i];
+        if(!std::memchr(symbol.name,0,kSymbolNameLength)||symbol.type!=type_from_name(symbol.name)||
+           symbol.is_string!=(symbol.type==ValueType::String))return false;
+    }
     return true;
 }
 
@@ -146,6 +231,8 @@ bool CompiledProgram::reserve_lines(std::size_t count) {
 }
 
 void CompiledProgram::reset() {
+    std::free(double_pool);double_pool=nullptr;double_count=0;
+    std::free(integer_pool);integer_pool=nullptr;integer_count=0;
     std::free(data_items);data_items=nullptr;data_count=data_capacity=0;
     for(std::size_t i=0;i<function_count;++i)std::free(functions[i].locals);
     std::free(functions);functions=nullptr;function_count=0;
@@ -181,7 +268,7 @@ bool CompiledProgram::reserve_source_rows(std::size_t count) {
     return source_rows!=nullptr;
 }
 int CompiledProgram::find_function(const char* name,bool base_name) const {
-    const auto stem=[](const char* s) {auto n=std::strlen(s);return n&&s[n-1]=='$'?n-1:n;};
+    const auto stem=[](const char* s) {auto n=std::strlen(s);return n&&(s[n-1]=='$'||s[n-1]=='#'||s[n-1]=='%')?n-1:n;};
     for(std::size_t i=0;i<function_count;++i)
         if(base_name ? (stem(name)==stem(functions[i].name)&&!std::strncmp(name,functions[i].name,stem(name)))
                      : !std::strcmp(name,functions[i].name))return static_cast<int>(i);
@@ -208,7 +295,10 @@ int CompiledProgram::add_local(std::size_t function,const char* name) {
     auto& local=fn.locals[fn.local_count];local=LocalSymbol{};
     std::strcpy(local.symbol.name,name);const auto n=std::strlen(name);
     local.symbol.is_string=n&&name[n-1]=='$';
-    local.slot=local.symbol.is_string?fn.string_local_count++:fn.numeric_local_count++;
+    local.symbol.type=type_from_name(name);
+    local.slot=local.symbol.type==ValueType::Double?fn.double_local_count++:
+        local.symbol.type==ValueType::Integer?fn.integer_local_count++:
+        local.symbol.is_string?fn.string_local_count++:fn.numeric_local_count++;
     return static_cast<int>(fn.local_count++);
 }
 bool CompiledProgram::emit(const Op& op) {
@@ -230,6 +320,23 @@ std::int32_t CompiledProgram::intern_number(BasicNumber value) {
     if (number_count >= kNumberPoolSize) return -1;
     number_pool[number_count] = value;
     return static_cast<std::int32_t>(number_count++);
+}
+
+bool CompiledProgram::reserve_typed_numbers(std::size_t doubles,std::size_t integers) {
+    if(doubles>kNumberPoolSize||integers>kNumberPoolSize)return false;
+    if(doubles) {void* p=std::realloc(double_pool,doubles*sizeof(double));if(!p)return false;double_pool=static_cast<double*>(p);}
+    if(integers) {void* p=std::realloc(integer_pool,integers*sizeof(std::int32_t));if(!p)return false;integer_pool=static_cast<std::int32_t*>(p);}
+    return true;
+}
+std::int32_t CompiledProgram::intern_double(double value) {
+    for(std::size_t i=0;i<double_count;++i)if(!std::memcmp(&value,double_pool+i,sizeof(value)))return static_cast<std::int32_t>(i);
+    if(double_count==kNumberPoolSize||!reserve_typed_numbers(double_count+1,0))return -1;
+    double_pool[double_count]=value;return static_cast<std::int32_t>(double_count++);
+}
+std::int32_t CompiledProgram::intern_integer(std::int32_t value) {
+    for(std::size_t i=0;i<integer_count;++i)if(integer_pool[i]==value)return static_cast<std::int32_t>(i);
+    if(integer_count==kNumberPoolSize||!reserve_typed_numbers(0,integer_count+1))return -1;
+    integer_pool[integer_count]=value;return static_cast<std::int32_t>(integer_count++);
 }
 
 std::uint16_t CompiledProgram::intern_string(const char* text) {
@@ -281,6 +388,7 @@ int CompiledProgram::find_or_add_symbol(const char* name) {
     std::strncpy(sym.name, normalized, kSymbolNameLength - 1);
     const std::size_t len = std::strlen(sym.name);
     sym.is_string = len > 0 && sym.name[len - 1] == '$';
+    sym.type=type_from_name(sym.name);
 
     return static_cast<int>(symbol_count++);
 }

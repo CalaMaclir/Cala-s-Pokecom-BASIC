@@ -23,7 +23,9 @@ functions = [
     function("int decode_terminal_key("),
     "namespace { bool command_key_repeat = false; }",
     function("bool last_key_repeat()"),
+    function("int get_char_impl("),
     function("int get_char_timeout("),
+    function("int poll_char()"),
     function("int get_char()"),
 ]
 template = Path("tests/keyboard_input_progress_test.cpp").read_text()

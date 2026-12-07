@@ -20,6 +20,8 @@ bool init();
 bool enable();
 void disable();
 bool enabled();
+// Called while CYW43 lock is held. Files owns the sole HCI connection.
+void claim_file_session(bool claimed);
 const char* status();
 const char* last_error();
 void service();
@@ -29,7 +31,7 @@ bool keyboard_pairing_available_locked();
 bool keyboard_reconnect_available_locked();
 void restore_idle_classic_security_locked();
 
-std::size_t paired_devices(PairedDeviceInfo* output, std::size_t capacity);
+std::size_t paired_devices(PairedDeviceInfo* output, std::size_t capacity, bool connected_only=false);
 bool forget_paired_device(const std::uint8_t address[6]);
 bool forget_paired_devices();
 

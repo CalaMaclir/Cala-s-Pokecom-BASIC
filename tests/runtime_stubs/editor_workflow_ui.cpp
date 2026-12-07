@@ -3,7 +3,6 @@
 #include "serial_transfer.hpp"
 #include "storage.hpp"
 #include "network.hpp"
-#include "file_server.hpp"
 #include "bluetooth_hid_keyboard.hpp"
 #include "bluetooth_hid_ble_keyboard.hpp"
 #include "bluetooth_manager.hpp"
@@ -88,10 +87,6 @@ namespace rmb::network { bool ntp_time(NetworkDateTime& value,
     const char* server) { return {}; } }
 namespace rmb::network { const char* last_error() { return "HOST STUB"; } }
 #endif
-namespace rmb::network { void file_server_stop() {} }
-namespace rmb::network { void file_server_poll() {} }
-namespace rmb::network { const char* file_server_token() { return "HOST STUB"; } }
-namespace rmb::network { const char* file_server_last_error() { return "HOST STUB"; } }
 namespace rmb::bluetooth_hid { bool start_scan() { return {}; } }
 namespace rmb::bluetooth_hid { void cancel_scan() {} }
 namespace rmb::bluetooth_hid { bool scanning() { return {}; } }
@@ -133,7 +128,7 @@ namespace rmb::bluetooth_manager { bool enable() { return {}; } }
 namespace rmb::bluetooth_manager { void disable() {} }
 namespace rmb::bluetooth_manager { bool enabled() { return {}; } }
 namespace rmb::bluetooth_manager { void service() {} }
-namespace rmb::bluetooth_manager { std::size_t paired_devices(PairedDeviceInfo* output, std::size_t capacity) { return {}; } }
+namespace rmb::bluetooth_manager { std::size_t paired_devices(PairedDeviceInfo* output, std::size_t capacity, bool connected_only) { return {}; } }
 namespace rmb::bluetooth_manager { bool forget_paired_device(const std::uint8_t address[6]) { return {}; } }
 namespace rmb::bluetooth_manager { bool forget_paired_devices() { return {}; } }
 namespace rmb::usb_device { bool usb_connected() { return {}; } }

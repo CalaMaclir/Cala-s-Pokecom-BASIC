@@ -42,11 +42,11 @@ struct DriverState {
 DriverState state;
 
 bool allocatable_client(Client client) {
-    return client >= Client::EditorHistory && client <= Client::AudioCache;
+    return (client >= Client::EditorHistory && client <= Client::AudioCache) || client==Client::FontCache || client==Client::TextOverlay;
 }
 
 std::size_t client_slot(Client client) {
-    return static_cast<std::size_t>(client) - 1u;
+    return client>=Client::FontCache ? static_cast<std::size_t>(client)-2u : static_cast<std::size_t>(client)-1u;
 }
 
 void release_driver() {
@@ -638,7 +638,7 @@ Client owner() {
     if (state.allocations.active_count() != 1) return Client::None;
     for (std::size_t slot = 0; slot < kAllocatableClientCount; ++slot) {
         if (state.allocations.active(slot))
-            return static_cast<Client>(slot + 1u);
+            return slot>=6u ? static_cast<Client>(slot+2u) : static_cast<Client>(slot+1u);
     }
     return Client::None;
 }
@@ -651,6 +651,8 @@ const char* client_name(Client client) {
     case Client::DirectState: return "DIRECT STATE";
     case Client::CompiledCache: return "COMPILED CACHE";
     case Client::AudioCache: return "AUDIO CACHE";
+    case Client::FontCache: return "FONT CACHE";
+    case Client::TextOverlay: return "TEXT OVERLAY";
     case Client::Diagnostic: return "DIAGNOSTIC";
     default: return "IDLE";
     }

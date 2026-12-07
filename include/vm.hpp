@@ -4,6 +4,8 @@
 #include <cstdint>
 
 #include "il.hpp"
+#include "runtime_arrays.hpp"
+#include "native_integer.hpp"
 
 namespace rmb {
 
@@ -13,9 +15,9 @@ enum class VmProfileMode : std::uint8_t {
     Timed
 };
 
-constexpr std::size_t kVmProfileOpcodeSlots = 130; // format 6 adds two IDs above the original capacity
+constexpr std::size_t kVmProfileOpcodeSlots = 160;
 static_assert(
-    static_cast<std::size_t>(OpCode::HALT) < kVmProfileOpcodeSlots,
+    static_cast<std::size_t>(OpCode::LAST) < kVmProfileOpcodeSlots,
     "Increase kVmProfileOpcodeSlots for new VM opcodes"
 );
 
@@ -40,6 +42,7 @@ struct VmResult {
     };
     bool ok = false;
     bool interrupted = false;
+    std::int32_t error_code = 0;
     std::int32_t pc = 0;
     std::int32_t source_row = 0, call_source_row = 0;
     std::uint16_t call_depth = 0;
@@ -52,10 +55,15 @@ struct VmResult {
     char message[96] = {};
 };
 
+class BasicDataFiles;
 class VM {
 public:
+    ~VM();
+    void close_direct_files();
     VmResult run(const CompiledProgram& program);
     VmResult run_direct(const CompiledProgram& program);
+    void set_execution_engine(ExecutionEngine engine) { requested_engine_=engine; }
+    const EngineReport& engine_report() const { return engine_report_; }
     void clear_direct_state();
     std::uint32_t direct_state_bytes() const;
     bool direct_state_in_psram() const;
@@ -68,31 +76,30 @@ public:
 
 private:
     static constexpr std::size_t kRuntimeStringLength = 128;
-    static constexpr std::size_t kArrayCells = 4096;
+    static constexpr std::size_t kArrayCells = RuntimeArrays::kNumericBytes / sizeof(BasicNumber);
     static constexpr std::size_t kStringArrayCells = 512;
 
     struct DirectScalar {
         bool used = false;
         bool is_string = false;
+        ValueType type = ValueType::Single;
         char name[kSymbolNameLength] = {};
         BasicNumber number = 0.0;
+        double double_number = 0.0;
+        std::int32_t integer = 0;
         char string[kRuntimeStringLength] = {};
     };
 
-    struct ArrayMeta {
-        bool defined = false;
-        std::uint8_t dims = 0;
-        std::int32_t n1 = 0;
-        std::int32_t n2 = 0;
-        std::size_t offset = 0;
-    };
+    using ArrayMeta = RuntimeArrays::Array;
 
+    BasicDataFiles* direct_files_=nullptr;
     BasicNumber numbers_[kMaxSymbols] = {};
+    // Borrowed only during run_impl; ownership and cleanup are RUN-local.
+    double* doubles_ = nullptr;
+    std::int32_t* integers_ = nullptr;
     char strings_[kMaxSymbols][kRuntimeStringLength] = {};
-    ArrayMeta arrays_[kMaxSymbols] = {};
-    // Numeric/string array cells are runtime-only. run_impl() allocates
-    // these pools lazily on the first DIM and releases them when execution
-    // returns, avoiding 80 KiB of persistent VM SRAM.
+    // Each array owns only its declared payload during one RUN/direct command.
+    RuntimeArrays arrays_;
     std::uint32_t random_state_ = 0x4d595df4u;
 
     // Direct-mode scalars persist across statements, but they are not part of
@@ -105,10 +112,12 @@ private:
     bool direct_state_valid_ = false;
 
     VmProfileMode profile_mode_ = VmProfileMode::Off;
+    ExecutionEngine requested_engine_ = ExecutionEngine::VM;
+    EngineReport engine_report_{};
     VmProfileReport profile_ = {};
 
     template<bool UserFunctions>
-    VmResult run_impl(const CompiledProgram& program, bool direct_mode);
+    VmResult run_impl(const CompiledProgram& program, bool direct_mode, native::Code* native_code=nullptr);
     bool load_direct_state(DirectScalar* state);
     bool store_direct_state(const DirectScalar* state);
     void release_direct_state();
@@ -123,3 +132,4 @@ private:
 };
 
 } // namespace rmb
+

@@ -1,4 +1,5 @@
 #include "editor_model.hpp"
+#include "kana_input.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cstring>
@@ -153,4 +154,50 @@ void matching_tests() {
     d.rows.front()="DO";d.rows.back()="LOOP";assert(m.begin());
     assert(m.matching_block()&&m.current_index()==255);
 }
-int main(){outdent_tests();matching_tests();std::puts("Editor Outdent/history/block navigation: PASS");}
+void atomic_kana_tests() {
+    for(auto mode:{ProgramSourceMode::ClassicNumbered,ProgramSourceMode::Structured}) {
+        for(std::size_t limit:{191u,2047u}) {
+            Document d;d.mode=mode;d.limit=limit;d.rows={"REM "};History history;
+            EditorModel model(d,&history);assert(model.begin());assert(model.move_end());
+            assert(model.insert_char('A'));
+            const auto first=model.undo_count();
+            assert(model.insert_text_atomic("にほんご",12));
+            assert(model.undo_count()==first+1);
+            assert(model.insert_char('B')&&model.undo_count()==first+2);
+            assert(model.undo()&&std::string(model.body())=="REM Aにほんご");
+            assert(model.undo()&&std::string(model.body())=="REM A");
+            assert(model.redo()&&std::string(model.body())=="REM Aにほんご");
+            assert(model.redo()&&std::string(model.body())=="REM AにほんごB");
+
+            d.rows={std::string(limit-3,'X')};assert(model.begin());assert(model.move_end());
+            kana_input::Composition composition;composition.set_mode(kana_input::Mode::Hiragana);
+            assert(composition.append_ascii('n')&&composition.append_ascii('i'));
+            const auto writes=d.writes;const auto before=d.rows[0];
+            assert(composition.pending()&&!model.changed()&&!model.line_dirty());
+            assert(model.insert_text_atomic(composition.finalized(),composition.finalized_size()));
+            composition.clear();assert(model.length()==limit&&model.undo_count()==1);
+            const auto cursor=model.cursor(),history_count=model.undo_count();
+            assert(!model.insert_text_atomic("あ",3));
+            assert(model.cursor()==cursor&&model.length()==limit&&model.undo_count()==history_count);
+            assert(d.rows[0]==before&&d.writes==writes);
+            assert(model.undo()&&model.length()==limit-3&&!model.changed());
+            assert(model.redo()&&model.length()==limit);
+
+            // One byte under the required UTF-8 capacity rejects everything.
+            d.rows={std::string(limit-2,'X')};assert(model.begin());assert(model.move_end());
+            assert(composition.append_ascii('n')&&composition.append_ascii('i'));
+            const auto row=d.rows[0];const auto top=model.visual_top();
+            assert(!model.insert_text_atomic(composition.finalized(),composition.finalized_size()));
+            assert(std::string(composition.preview())=="に"&&composition.pending());
+            assert(std::string(model.body())==row&&model.cursor()==row.size());
+            assert(!model.changed()&&!model.line_dirty()&&model.undo_count()==0);
+            assert(model.visual_top().line==top.line&&model.visual_top().subrow==top.subrow);
+        }
+    }
+    // Same insertion path remains usable without history/PSRAM support.
+    Document no_psram;no_psram.rows={"REM "};EditorModel model(no_psram);
+    assert(model.begin()&&model.move_end()&&model.insert_text_atomic("あ",3));
+    assert(model.commit()&&no_psram.rows[0]=="REM あ");
+    assert(!model.undo()&&!model.redo());
+}
+int main(){outdent_tests();matching_tests();atomic_kana_tests();std::puts("Editor Outdent/history/block navigation/atomic kana: PASS");}

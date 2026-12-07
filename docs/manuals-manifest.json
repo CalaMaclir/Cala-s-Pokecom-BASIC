@@ -1,7 +1,7 @@
 {
-  "version": "0.94",
+  "version": "1.0",
   "generator": "tools/generate_manual_pdfs.py",
-  "generator_sha256": "fc8734147dab238988b4adf9601186872349d92a5e66ecffed3db8e1d0ee3615",
+  "generator_sha256": "2b644345b2118926797053ac1407bf24e0ab91123476adc845bfdd9cc263b5cf",
   "reportlab": "4.4.9",
   "font": "CpbIPAexGothic",
   "font_sha256": "6726fb3c804e3fbc3ff5f45eddfd2fb1a858c2b1e03d3f1d8619bbca8d0a0ccd",
@@ -10,21 +10,21 @@
   "manuals": [
     {
       "source": "docs/install-manual-ja.md",
-      "output": "docs/Cala-Pokecom-BASIC-v0.94-Install-Manual-ja.pdf",
-      "source_sha256": "2c293b75c679541bc5c9c74cd3ce7d374f629de1fba79037711eeef4b1e96fe5",
-      "output_sha256": "c91efd183c9a3cff509a74b1d345883033a9516824cf6c86c4026167a34938f8"
+      "output": "docs/Cala-Pokecom-BASIC-v1.0-Install-Manual-ja.pdf",
+      "source_sha256": "3f1f27583824ee2c543f7ccad7caf242759efd443ba7695781ad64d632336e91",
+      "output_sha256": "d975e5783c384d9c693ff11b97fdc55b91073a5908524c8c5debeab41ee37d8a"
     },
     {
       "source": "docs/system-manual-ja.md",
-      "output": "docs/Cala-Pokecom-BASIC-v0.94-System-Manual-ja.pdf",
-      "source_sha256": "f0278b1a174b614e909525ea5baa89786ae90e20455e42acefa36efbb9ff55da",
-      "output_sha256": "dc74bbdec34bbf81c949152cb2de2dc56023e6b579f0ddcc140ed0ef4ae5ab9f"
+      "output": "docs/Cala-Pokecom-BASIC-v1.0-System-Manual-ja.pdf",
+      "source_sha256": "c2dc1f3d33e6cb4eff8ac75328dd02055f6e38f69fa6deb18374b38201f4ff92",
+      "output_sha256": "509c8a959775c8dfc184c913e8573a6bfe9427d3432eb22ee9a8209e5517e479"
     },
     {
       "source": "docs/programming-reference-ja.md",
-      "output": "docs/Cala-Pokecom-BASIC-v0.94-Programming-Reference-ja.pdf",
-      "source_sha256": "c0b7ab5a4081a6dedc28359da43fbe55b9a49ad810a2fdeae484afc13568f342",
-      "output_sha256": "4ce1823545069f2419a1a35ffa31e575170eb6c1a6833f7957614de7c5821c89"
+      "output": "docs/Cala-Pokecom-BASIC-v1.0-Programming-Reference-ja.pdf",
+      "source_sha256": "988edc8b0c43487fc703cd7e29de372bf70584b56757de9ba8d66cdb607c2bee",
+      "output_sha256": "d68b31677e16d3b6b19278cd6c098d69194226aa36fcdda029b48a58de098b39"
     }
   ]
 }

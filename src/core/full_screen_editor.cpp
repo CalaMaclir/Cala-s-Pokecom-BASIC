@@ -2,6 +2,9 @@
 #include "full_screen_editor.hpp"
 #include "input_hotkeys.hpp"
 #include "firmware_version.hpp"
+#include "editor_preferences.hpp"
+#include "dictionary_selection_ui.hpp"
+#include "input_presentation.hpp"
 
 #include <climits>
 #include <cstdio>
@@ -48,21 +51,6 @@ bool same_text(const char* a, const char* b) {
     return a && b && std::strcmp(a, b) == 0;
 }
 
-// PicoCalc reports Shift+F1..F5 as F6..F10. External keyboards can
-// instead report F1..F5 with the Shift modifier still held, so normalize
-// that representation to the same editor command layer.
-int editor_command_key(int key, bool shift) {
-    if (!shift) return key;
-    switch (key) {
-    case kF1: return kF6;
-    case kF2: return kF7;
-    case kF3: return kF8;
-    case kF4: return kF9;
-    case kF5: return kF10;
-    default: return key;
-    }
-}
-
 } // namespace
 
 FullScreenEditor::FullScreenEditor(
@@ -78,12 +66,12 @@ FullScreenEditor::FullScreenEditor(
     entry_dirty_(program_dirty || program.is_dirty()),
     document_(program),
     model_(document_, &history_) {
-    model_.configure_viewport(kVisibleLines, body_columns());
+    model_.configure_viewport(visible_lines(), body_columns());
 }
 
 void FullScreenEditor::set_message(const char* text) {
     std::snprintf(message_, sizeof(message_), "%s", text ? text : "");
-    platform::draw_text_row(37, message_, 0xffff80, 0x000000);
+    platform::draw_legacy_text_row(message_row(), message_, 0xffff80, 0x000000);
 }
 
 void FullScreenEditor::set_model_error() {
@@ -106,7 +94,7 @@ bool FullScreenEditor::sync_committed_dirty() {
 }
 
 void FullScreenEditor::render_header() {
-    char row[80] = {};
+    char row[128] = {};
     const bool dirty = effective_dirty() || program_.is_dirty();
     char label[80]={};
     const bool named=filename_&&*filename_&&!file_paths::same(filename_,"UNTITLED");
@@ -118,14 +106,14 @@ void FullScreenEditor::render_header() {
         model_.structured() ? "STRUCTURED" : "CLASSIC",
         label,
         dirty ? " *" : "");
-    platform::draw_text_row(0, row, 0xffffff, 0x203060);
+    platform::draw_legacy_text_row(0, row, 0xffffff, 0x203060);
 
     render_location();
-    platform::draw_text_row(
+    platform::draw_legacy_text_row(
         2,
         model_.structured()
             ? "TAB INDENT ALT+U OUTDENT ALT+M MATCH ALT+R RUN ESC"
-            : "ARROWS HOME/END SHIFT+UP/DN PAGE ALT+R RUN ESC EXIT",
+            : "HOME MENU CTRL+A START END SHIFT+UP/DN ALT+R RUN ESC",
         0xa0a0a0,
         0x000000);
 }
@@ -137,7 +125,7 @@ void FullScreenEditor::render_location(bool lower_row) {
         std::snprintf(
             row, sizeof(row), model_.structured() ? "ROW:%ld Col:%lu INS %s U:%lu R:%lu" : "Ln:%ld Col:%lu INS %s U:%lu R:%lu",
             static_cast<long>(model_.structured()?model_.current_index()+1:model_.line_number()),
-            static_cast<unsigned long>(model_.cursor() + 1),
+            static_cast<unsigned long>(utf8::count(model_.body(),model_.cursor()) + 1),
             program_.backend_type() == ProgramBackend::Sd ? "SD" : "RAM",
             static_cast<unsigned long>(model_.undo_count()),
             static_cast<unsigned long>(model_.redo_count()));
@@ -146,18 +134,20 @@ void FullScreenEditor::render_location(bool lower_row) {
             row, sizeof(row), "(EMPTY PROGRAM)  INS  %s",
             program_.backend_type() == ProgramBackend::Sd ? "SD" : "RAM");
     }
-    platform::draw_text_row(1, row, 0x00ff80, 0x000000);
+    platform::draw_legacy_text_row(1, row, 0x00ff80, 0x000000);
 
     if (!lower_row) return;
     std::snprintf(
-        row, sizeof(row), "Line %lu/%lu  Wrap row %lu",
+        row, sizeof(row), "Line %lu/%lu Wrap row %lu Input:%s%s",
         static_cast<unsigned long>(
             model_.has_line() ? model_.current_index() + 1 : 0),
         static_cast<unsigned long>(model_.line_count()),
         static_cast<unsigned long>(
             model_.has_line()
-                ? model_.current_visual_position().subrow + 1 : 0));
-    platform::draw_text_row(36, row, 0xa0a0a0, 0x000000);
+                ? model_.current_visual_position().subrow + 1 : 0),
+        kana_input::mode_name(composition_.mode()),
+        composition_.pending() ? " PENDING" : "");
+    platform::draw_legacy_text_row(this->lower_row(), row, 0xa0a0a0, 0x000000);
 }
 
 void FullScreenEditor::render_visual_row(
@@ -172,7 +162,12 @@ void FullScreenEditor::render_visual_row(
     std::int32_t number = 0;
     const char* body = nullptr;
     std::size_t length = 0;
-    if (!model_.line_view(position.line, number, body, length)) {
+    if (composition_.pending() && model_.has_line() &&
+        position.line == model_.current_index()) {
+        number = model_.line_number();
+        body = composition_preview_;
+        length = preview_length_;
+    } else if (!model_.line_view(position.line, number, body, length)) {
         platform::draw_text_row(row_number, "?READ ERROR", 0xff8080, 0x000000);
         return;
     }
@@ -189,11 +184,9 @@ void FullScreenEditor::render_visual_row_text(
     std::size_t length
 ) {
     editor_perf::text_row_render();
-    char row[80] = {};
-    const std::size_t width = static_cast<std::size_t>(body_columns());
-    const std::size_t offset = position.subrow * width;
-    const std::size_t available = offset < length ? length - offset : 0;
-    const std::size_t shown = available < width ? available : width;
+    char row[224] = {};
+    const auto slice=model_.visual_slice(body,length,position.subrow);
+    const auto offset=slice.begin,shown=slice.end-slice.begin;
     int prefix = 0;
     if (model_.structured()) {
         // Display source ordinals only on the first visual row of each line.
@@ -236,7 +229,7 @@ bool FullScreenEditor::render_viewport_line(
     }
 
     while (state->valid &&
-           state->row <= kBodyLastRow &&
+           state->row <= editor.body_last_row() &&
            state->position.line == index) {
         editor.render_visual_row_text(
             state->position, state->row, number, body, length);
@@ -250,17 +243,23 @@ bool FullScreenEditor::render_viewport_line(
 
 void FullScreenEditor::position_cursor() {
     if (!model_.has_line()) {
-        platform::set_cursor_position(0, kBodyFirstRow);
+        platform::set_cursor_position(0, body_first_row());
+        return;
+    }
+    if (composition_.pending()) {
+        platform::set_cursor_position(
+            prefix_columns() + static_cast<int>(preview_cursor_column_),
+            body_first_row() + static_cast<int>(preview_cursor_row_));
         return;
     }
     if (!model_.cursor_screen_row_valid()) {
-        platform::set_cursor_position(0, kBodyFirstRow);
+        platform::set_cursor_position(0, body_first_row());
         return;
     }
     const std::size_t column = model_.cursor_visual_column();
     platform::set_cursor_position(
         prefix_columns() + static_cast<int>(column),
-        kBodyFirstRow + static_cast<int>(model_.cursor_screen_row()));
+        body_first_row() + static_cast<int>(model_.cursor_screen_row()));
 }
 
 void FullScreenEditor::render_full() {
@@ -270,12 +269,19 @@ void FullScreenEditor::render_full() {
     ViewportRenderContext context;
     context.editor = this;
     context.position = model_.visual_top();
-    context.row = kBodyFirstRow;
+    context.row = body_first_row();
     context.valid = model_.line_count() != 0;
 
-    if (context.valid) {
+    if (composition_.pending() && model_.has_line()) {
+        prepare_composition_preview();
+        context.position = preview_top_;
+        while (context.valid && context.row <= body_last_row()) {
+            render_visual_row(context.position, context.row++);
+            context.valid = next_render_position(context.position);
+        }
+    } else if (context.valid) {
         EditorVisualPosition last = context.position;
-        for (int row = 1; row < kVisibleLines; ++row) {
+        for (int row = 1; row < visible_lines(); ++row) {
             if (!model_.next_visual_position(last)) break;
         }
         const std::size_t line_count =
@@ -290,26 +296,389 @@ void FullScreenEditor::render_full() {
             context.valid = false;
         }
     }
-    while (context.row <= kBodyLastRow) {
+    while (context.row <= body_last_row()) {
         platform::draw_text_row(
             context.row++, "", 0x00ff80, 0x000000);
     }
 
-    platform::draw_text_row(37, message_, 0xffff80, 0x000000);
-    platform::draw_text_row(
-        38, "F6 SAVE AS  F7 GOTO  F8 PREV  F9 REDO  F10 DELETE",
+    platform::draw_legacy_text_row(message_row(), message_, 0xffff80, 0x000000);
+    platform::draw_legacy_text_row(
+        upper_commands_row(), composition_.pending() ? "" : "F6 HIRA/KATA  F7 GOTO  F8 PREV  F9 REDO  F10 DELETE",
         0xffffff, 0x203060);
-    platform::draw_text_row(
-        39, "F1 SAVE  F2 FIND  F3 NEXT  F4 UNDO  F5 INSERT LINE",
+    platform::draw_legacy_text_row(
+        lower_commands_row(), composition_.pending() ? input_presentation::forms : "F1 SAVE  F2 FIND  F3 NEXT  F4 UNDO  F5 INSERT LINE",
         0xffffff, 0x203060);
     position_cursor();
+    if (popup_.is_open()) {
+        platform::set_cursor_visible(false);
+        popup_.invalidate();
+        popup_.render();
+    } else if(composition_.selecting()) {
+        platform::set_cursor_visible(false);
+        composition_.invalidate_candidates();
+        composition_.render_candidates({32,56,256,176});
+        if(platform::terminal_console_enabled()) {
+            platform::serial_put_string_raw("\x1b[s");composition_.render_serial();platform::serial_put_string_raw("\x1b[u");
+        }
+    }
+}
+
+void FullScreenEditor::render_scrolled(EditorVisualPosition previous) {
+    if(model_.screen_mode()!=TextScreenMode::Text16 || composition_.pending() || popup_.is_open() ||
+       !platform::shift_text16_rows) {render_full();return;}
+    const auto current=model_.visual_top();
+    const bool forward=current.line>previous.line || (current.line==previous.line && current.subrow>previous.subrow);
+    auto at=forward?previous:current;const auto end=forward?current:previous;
+    int distance=0;
+    while((at.line!=end.line || at.subrow!=end.subrow) && distance<visible_lines()) {
+        if(!model_.next_visual_position(at)) {render_full();return;}++distance;
+    }
+    if(!distance || distance>=visible_lines() || !platform::shift_text16_rows(forward?distance:-distance)) {render_full();return;}
+    render_header();
+    at=current;
+    for(int row=0;row<visible_lines();++row) {
+        if((forward && row>=visible_lines()-distance) || (!forward && row<distance)) {
+            if(at.line<model_.line_count()) render_visual_row(at,body_first_row()+row);
+            else platform::draw_text_row(body_first_row()+row,"",0x00ff80,0);
+        }
+        if(at.line<model_.line_count() && !model_.next_visual_position(at)) at.line=model_.line_count();
+    }
+    position_cursor();
+}
+
+void FullScreenEditor::prepare_composition_preview() {
+    const auto insertion = model_.cursor();
+    const char* pending = composition_.preview();
+    const auto pending_size = composition_.size();
+    std::memcpy(composition_preview_, model_.body(), insertion);
+    std::memcpy(composition_preview_ + insertion, pending, pending_size);
+    std::memcpy(composition_preview_ + insertion + pending_size,
+        model_.body() + insertion, model_.length() - insertion + 1);
+    preview_length_ = model_.length() + pending_size;
+    const auto caret = utf8::visual_cursor(composition_preview_, preview_length_,
+        insertion + pending_size, body_columns(), model_.screen_mode());
+    preview_top_ = model_.visual_top();
+    const EditorVisualPosition cursor{model_.current_index(), caret.row};
+    const auto before = [](EditorVisualPosition a, EditorVisualPosition b) {
+        return a.line < b.line || (a.line == b.line && a.subrow < b.subrow);
+    };
+    if (before(cursor, preview_top_)) preview_top_ = cursor;
+    // A temporary top follows the preedit caret without changing the model's
+    // cursor, viewport, working source, history or source revision.
+    while (true) {
+        auto position = preview_top_;
+        std::size_t screen_row = 0;
+        while (screen_row < static_cast<std::size_t>(visible_lines()) &&
+               before(position, cursor) && next_render_position(position)) ++screen_row;
+        if (screen_row < static_cast<std::size_t>(visible_lines())) {
+            preview_cursor_row_ = screen_row;
+            preview_cursor_column_ = caret.column;
+            break;
+        }
+        if (!next_render_position(preview_top_)) {
+            preview_cursor_row_ = 0;
+            preview_cursor_column_ = caret.column;
+            break;
+        }
+    }
+}
+
+bool FullScreenEditor::next_render_position(EditorVisualPosition& position) const {
+    if (composition_.pending() && position.line == model_.current_index()) {
+        const auto end = utf8::visual_cursor(composition_preview_, preview_length_,
+            preview_length_, body_columns(), model_.screen_mode());
+        if (position.subrow < end.row) { ++position.subrow; return true; }
+        if (position.line + 1 >= model_.line_count()) return false;
+        ++position.line;
+        position.subrow = 0;
+        return true;
+    }
+    return model_.next_visual_position(position);
+}
+
+bool FullScreenEditor::commit_composition() {
+    if (!composition_.pending()) return true;
+    const char* text = composition_.finalized();
+    const auto size = composition_.finalized_size();
+    if (!model_.insert_text_atomic(text, size)) {
+        set_model_error();
+        return false;
+    }
+    composition_.clear();
+    return true;
+}
+
+bool FullScreenEditor::set_input_mode(kana_input::Mode mode) {
+    if (composition_.pending() && !commit_composition()) return false;
+    composition_.set_mode(mode);
+    auto last_kana = editor_preferences::last_kana_mode;
+    if (mode != kana_input::Mode::English) last_kana = mode;
+    const bool persisted = editor_preferences::persist(model_.screen_mode(), mode, last_kana);
+    set_message(persisted ? "INPUT MODE SET" : "INPUT MODE APPLIED - CFG SAVE FAILED");
+    return true;
+}
+
+bool FullScreenEditor::set_display_mode(TextScreenMode mode) {
+    if (!runtime_screen::set(mode)) {
+        set_message("DISPLAY SWITCH FAILED - SOURCE PRESERVED");
+        return false;
+    }
+    model_.set_screen_mode(mode);
+    model_.configure_viewport(visible_lines(), body_columns());
+    const bool persisted = editor_preferences::persist(mode, composition_.mode(),
+        editor_preferences::last_kana_mode);
+    platform::clear_lcd_color(0x000000);
+    set_message(persisted ? "EDITOR DISPLAY SET" : "DISPLAY APPLIED - CFG SAVE FAILED");
+    return true;
+}
+
+void FullScreenEditor::open_popup(PopupPage page) {
+    popup_page_ = page;
+    const char* title = "EDITOR MENU";
+    std::size_t count = 0;
+    int initial = -1;
+    if (page == PopupPage::Main) {
+        popup_items_[count++] = {1, "Display", model_.screen_mode() == TextScreenMode::Text16 ? "TEXT16" : "LEGACY"};
+        popup_items_[count++] = {2, "Input Mode", kana_input::mode_name(composition_.mode())};
+        popup_items_[count++] = {7, "Dictionary",kana_dictionary::selected_filename()};
+        popup_items_[count++] = {3, "Save"};
+        popup_items_[count++] = {4, "Save As"};
+        popup_items_[count++] = {5, model_.structured() ? "Goto Row" : "Goto Line"};
+        popup_items_[count++] = {6, "Return to Editor"};
+    } else if (page == PopupPage::Display) {
+        title = "EDITOR DISPLAY";
+        popup_items_[count++] = {10, "LEGACY", model_.screen_mode() == TextScreenMode::Legacy ? "Current" : nullptr};
+        popup_items_[count++] = {11, "TEXT16", model_.screen_mode() == TextScreenMode::Text16 ? "Current" : nullptr};
+        popup_items_[count++] = {12, "Back"};
+        initial = model_.screen_mode() == TextScreenMode::Text16 ? 11 : 10;
+    } else if (page == PopupPage::Input) {
+        title = "INPUT MODE";
+        popup_items_[count++] = {20, "English", composition_.mode() == kana_input::Mode::English ? "Current" : nullptr};
+        popup_items_[count++] = {21, "Hiragana", composition_.mode() == kana_input::Mode::Hiragana ? "Current" : nullptr};
+        popup_items_[count++] = {22, "Katakana", composition_.mode() == kana_input::Mode::Katakana ? "Current" : nullptr};
+        popup_items_[count++] = {23, "Kana Kanji", composition_.mode() == kana_input::Mode::KanaKanji ? "Current" : nullptr};
+        popup_items_[count++] = {24, "Back"};
+        initial = 20 + static_cast<int>(composition_.mode());
+    } else if(page==PopupPage::Dictionary) {
+        title="DICTIONARY";
+        count=kana_dictionary::catalog(dictionary_items_,2);
+        for(std::size_t i=0;i<count;++i) {
+            std::snprintf(dictionary_status_[i],sizeof(dictionary_status_[i]),"%s%s %s",dictionary_items_[i].selected?"* ":"",dictionary_items_[i].filename,
+                kana_dictionary::availability_text(dictionary_items_[i].availability));
+            popup_items_[i]={static_cast<int>(40+i),dictionary_items_[i].name,dictionary_status_[i]};
+            if(dictionary_items_[i].selected) initial=static_cast<int>(40+i);
+        }
+        popup_items_[count++]={42,"Back"};
+    } else {
+        title = "PENDING INPUT";
+        popup_items_[count++] = {30, "Commit Input"};
+        popup_items_[count++] = {31, "Cancel Input"};
+        popup_items_[count++] = {32, "Return to Editor"};
+        initial = 32;
+    }
+    (void)popup_.open({32, 56, 256, 176}, title, popup_items_, count,
+        page != PopupPage::Main, initial);
+    render_full();
+}
+
+void FullScreenEditor::complete_pending_action(PendingAction action, bool& run) {
+    popup_.close();
+    pending_action_ = PendingAction::None;
+    if (action == PendingAction::Save || action == PendingAction::SaveAs) {
+        (void)save(action == PendingAction::SaveAs);
+    } else if (action == PendingAction::InputMode) {
+        (void)set_input_mode(pending_mode_);
+    } else if (action == PendingAction::Run) {
+        if (!model_.commit()) set_model_error();
+        else run = sync_committed_dirty();
+    }
+    platform::set_cursor_visible(true);
+    if (!run) render_full();
+}
+
+bool FullScreenEditor::handle_popup_event(int key, bool shift, bool repeat, bool& run) {
+    const auto result = popup_.process({key, shift, repeat});
+    if (!result.consumed) return false;
+    if (result.kind == popup_menu::ResultKind::Back) {
+        const bool return_to_editor = popup_page_ == PopupPage::Pending &&
+                                      pending_action_ == PendingAction::Run;
+        pending_action_ = PendingAction::None;
+        if (return_to_editor) {
+            popup_.close();
+            render_full();
+            platform::set_cursor_visible(true);
+        } else {
+            open_popup(PopupPage::Main);
+        }
+    } else if (result.kind == popup_menu::ResultKind::Close) {
+        pending_action_ = PendingAction::None;
+        render_full();
+        platform::set_cursor_visible(true);
+    } else if (result.kind == popup_menu::ResultKind::Action) {
+        switch (result.id) {
+        case 1: open_popup(PopupPage::Display); break;
+        case 2: open_popup(PopupPage::Input); break;
+        case 7: open_popup(PopupPage::Dictionary); break;
+        case 3: case 4:
+            pending_action_ = result.id == 3 ? PendingAction::Save : PendingAction::SaveAs;
+            if (composition_.pending()) open_popup(PopupPage::Pending);
+            else complete_pending_action(pending_action_, run);
+            break;
+        case 5:
+            if (commit_composition()) {
+                popup_.close();
+                (void)goto_line();
+                platform::set_cursor_visible(true);
+            }
+            render_full();
+            break;
+        case 6: case 32:
+            popup_.close();
+            pending_action_ = PendingAction::None;
+            render_full();
+            platform::set_cursor_visible(true);
+            break;
+        case 10: case 11:
+            if (set_display_mode(result.id == 10 ? TextScreenMode::Legacy : TextScreenMode::Text16))
+                open_popup(PopupPage::Main);
+            else render_full();
+            break;
+        case 12: case 24: case 42: open_popup(PopupPage::Main); break;
+        case 40: case 41: {
+            const auto* leaf=dictionary_items_[result.id-40].filename;
+            const auto progress=kana_dictionary::choose_in_menu(popup_,leaf);
+            if(progress.state==kana_dictionary::ChooseState::Ready) {
+                composition_.return_to_reading();
+                const bool saved=kana_dictionary::preferences::persist(leaf);
+                popup_.set_message(saved?"DICTIONARY SELECTED":"DICTIONARY APPLIED - CFG SAVE FAILED");
+                open_popup(PopupPage::Main);
+            } else {
+                popup_.set_message(progress.state==kana_dictionary::ChooseState::Cancelled
+                    ? "DICTIONARY CHECK CANCELLED" : kana_dictionary::status_text(progress.status));
+                popup_.render();
+            }
+            break;
+        }
+        case 20: case 21: case 22: case 23:
+            pending_mode_=static_cast<kana_input::Mode>(result.id-20);
+            if(composition_.pending() && pending_mode_!=composition_.mode()) {
+                pending_action_=PendingAction::InputMode;open_popup(PopupPage::Pending);
+            } else if(!composition_.pending() && set_input_mode(pending_mode_)) open_popup(PopupPage::Main);
+            else open_popup(PopupPage::Main);
+            break;
+        case 30:
+            if (commit_composition()) complete_pending_action(pending_action_, run);
+            else render_full();
+            break;
+        case 31:
+            composition_.clear();
+            complete_pending_action(pending_action_, run);
+            break;
+        default: break;
+        }
+    } else if (result.changed) {
+        popup_.render();
+    }
+    return true;
+}
+
+bool FullScreenEditor::handle_composition_event(int key, int command_key, bool repeat) {
+    if (input_owner_.begin(key, repeat)) return true;
+    if(command_key==input_hotkeys::ToggleKana) {
+        input_owner_.consume(key);
+        if(repeat) return true;
+        const auto mode=kana_input::toggle_kana_mode(composition_.mode());
+        auto last=editor_preferences::checked_last_mode(editor_preferences::last_kana_mode);
+        if(kana_input::is_kana(mode)) last=mode;
+        composition_.switch_mode(mode);
+        const bool persisted=editor_preferences::persist(model_.screen_mode(),mode,last);
+        set_message(persisted ? kana_input::mode_name(mode) : "INPUT MODE APPLIED - CFG SAVE FAILED");
+        render_full();return true;
+    }
+    const bool was_selecting=composition_.selecting();
+    kana_input::EventResult ime;
+    int validation_key=-1;
+    {
+        kana_dictionary::ValidationProgressUi validation_ui;
+        kana_dictionary::ValidationWaitScope wait_scope(&kana_dictionary::ValidationProgressUi::wait,&validation_ui);
+        ime=composition_.process(command_key,repeat,platform::last_key_shift());
+        validation_key=validation_ui.consumed_key();
+        if(validation_ui.shown()) composition_.invalidate_candidates();
+    }
+    if(ime.consumed) {
+        if(ime.commit) (void)commit_composition();
+        if(ime.notice) set_message(ime.notice);
+        if(ime.own) input_owner_.consume(validation_key>=0?validation_key:key);
+        if(was_selecting && composition_.selecting() && !ime.commit && !ime.notice) {
+            composition_.render_candidates({32,56,256,176});
+            if(platform::terminal_console_enabled()) {
+                platform::serial_put_string_raw("\x1b[s");composition_.render_serial();platform::serial_put_string_raw("\x1b[u");
+            }
+        } else render_full();
+        return true;
+    }
+    if (command_key == kF6) {
+        // Switching and committing are commands, never repeatable typing.
+        input_owner_.consume(key);
+        if (repeat) return true;
+        const auto last = composition_.mode() == kana_input::Mode::English
+            ? editor_preferences::last_kana_mode : composition_.mode();
+        const auto mode = last == kana_input::Mode::Katakana
+            ? kana_input::Mode::Hiragana : kana_input::Mode::Katakana;
+        if (composition_.mode() == kana_input::Mode::English) {
+            const bool persisted = editor_preferences::persist(model_.screen_mode(),
+                kana_input::Mode::English, mode);
+            set_message(persisted ? "KANA SCRIPT SET" : "KANA SCRIPT APPLIED - CFG SAVE FAILED");
+            render_full();
+            return true;
+        }
+        (void)set_input_mode(mode);
+        render_full();
+        return true;
+    }
+    if (composition_.pending()) {
+        if (key == kEscape || key == 0x1b) {
+            composition_.clear();
+            input_owner_.consume(key);
+            render_full();
+            return true;
+        }
+        if (enter_key(key) || key == ' ') {
+            (void)commit_composition();
+            input_owner_.consume(key);
+            render_full();
+            return true;
+        }
+        if (key == kBackspace) {
+            (void)composition_.backspace();
+            render_full();
+            return true;
+        }
+        if (!(key >= 0x20 && key <= 0x7e) && !utf8::text_byte_event(key)) {
+            // Navigation and ordinary editing commit first. Failure consumes
+            // the entire command, preserving the composition and source.
+            if (!commit_composition()) {
+                input_owner_.consume(key);
+                render_full();
+                return true;
+            }
+            render_full();
+        }
+    }
+    if (composition_.mode() != kana_input::Mode::English && key >= 0x21 && key <= 0x7e) {
+        if (!model_.has_line()) set_message("PROGRAM EMPTY - INSERT LINE FIRST");
+        else if (!composition_.append_ascii(static_cast<char>(key))) set_message("PENDING INPUT FULL - COMMIT OR CANCEL");
+        render_full();
+        return true;
+    }
+    return false;
 }
 
 void FullScreenEditor::render_edge_line_number(bool downward) {
     EditorVisualPosition position = model_.visual_top();
-    const int row_number = downward ? kBodyLastRow : kBodyFirstRow;
+    const int row_number = downward ? body_last_row() : body_first_row();
     if (downward) {
-        for (int i = 1; i < kVisibleLines; ++i) {
+        for (int i = 1; i < visible_lines(); ++i) {
             if (!model_.next_visual_position(position)) break;
         }
     }
@@ -361,7 +730,7 @@ void FullScreenEditor::navigation_burst_step(int key) {
     if (viewport_changed) {
         navigation_viewport_changed_ = true;
         if (key == kUp || key == kDown) {
-            render_edge_line_number(key == kDown);
+            if(model_.screen_mode()!=TextScreenMode::Text16) render_edge_line_number(key == kDown);
         }
     }
 
@@ -409,11 +778,16 @@ bool FullScreenEditor::prompt(
     platform::clear_lcd_color(0x000000);
     platform::set_status_area_enabled(false);
     platform::set_function_key_bar_enabled(false);
-    platform::draw_text_row(0, title ? title : "EDITOR", 0xffffff, 0x203060);
+    platform::draw_legacy_text_row(0, title ? title : "EDITOR", 0xffffff, 0x203060);
     platform::set_cursor_position(0, 3);
     platform::put_string(label ? label : "");
-    const std::size_t length = LineEditor::read(
-        output, capacity, nullptr, initial);
+    // A popup's activation is still the same physical press when its modal
+    // filename/Find/Goto prompt starts. Keep event ownership through the
+    // dialog, and keep its terminating Enter/Esc owned on return.
+    input_owner_.consume(last_editor_key_);
+    const std::size_t length = LineEditor::read_dialog(
+        output, capacity, initial, input_owner_);
+    last_editor_key_ = input_owner_.consumed_key();
     platform::set_function_key_bar_enabled(false);
     platform::clear_lcd_color(0x000000);
     render_full();
@@ -421,15 +795,19 @@ bool FullScreenEditor::prompt(
 }
 
 bool FullScreenEditor::confirm_overwrite(const char* name) {
+    input_owner_.consume(last_editor_key_);
     int selected = 0;
     while (true) {
         platform::clear_lcd_color(0x000000);
-        platform::draw_text_row(0, "PROGRAM FILE EXISTS", 0xffffff, 0x203060);
-        char path[file_paths::display_capacity]={},row[54]={};
+        platform::draw_legacy_text_row(0, "PROGRAM FILE EXISTS", 0xffffff, 0x203060);
+        char path[file_paths::display_capacity]={},row[file_paths::display_capacity]={};
         file_paths::format_root_path(name,path,sizeof(path));
-        std::snprintf(row,sizeof(row),"%.53s",path);
-        platform::draw_text_row(3,row,0xffff80,0x000000);
-        platform::draw_text_row(4,std::strlen(path)>53?path+53:"",0xffff80,0x000000);
+        for(std::size_t i=0;i<2;++i) {
+            const auto slice=utf8::visual_slice(path,std::strlen(path),i,columns(),model_.screen_mode());
+            std::memcpy(row,path+slice.begin,slice.end-slice.begin);
+            row[slice.end-slice.begin]=0;
+            platform::draw_text_row(3+static_cast<int>(i),row,0xffff80,0x000000);
+        }
         platform::draw_text_row(
             6, selected == 0 ? "> Cancel" : "  Cancel",
             0xffffff, selected == 0 ? 0x204080 : 0x000000);
@@ -437,13 +815,16 @@ bool FullScreenEditor::confirm_overwrite(const char* name) {
             7, selected == 1 ? "> Overwrite" : "  Overwrite",
             0xffffff, selected == 1 ? 0x204080 : 0x000000);
         const int key = platform::get_char();
+        last_editor_key_ = key;
+        if (input_owner_.begin(key, platform::last_key_repeat())) continue;
         if (key == kUp || key == kDown) selected = 1 - selected;
-        else if (enter_key(key)) return selected == 1;
-        else if (key == kEscape || key == 0x1b) return false;
+        else if (enter_key(key)) { input_owner_.consume(key); return selected == 1; }
+        else if (key == kEscape || key == 0x1b) { input_owner_.consume(key); return false; }
     }
 }
 
 bool FullScreenEditor::save(bool save_as) {
+    if (!commit_composition()) return false;
     if (!model_.commit()) {
         set_model_error();
         return false;
@@ -606,6 +987,7 @@ bool FullScreenEditor::split_line() {
 
 bool FullScreenEditor::confirm_delete_line() {
     if (!model_.has_line()) return false;
+    input_owner_.consume(last_editor_key_);
     int selected = 0;
     while (true) {
         platform::clear_lcd_color(0x000000);
@@ -613,7 +995,7 @@ bool FullScreenEditor::confirm_delete_line() {
         std::snprintf(
             title, sizeof(title), model_.structured() ? "DELETE ROW %ld?" : "DELETE LINE %ld?",
             static_cast<long>(model_.structured()?model_.current_index()+1:model_.line_number()));
-        platform::draw_text_row(0, title, 0xffffff, 0x203060);
+        platform::draw_legacy_text_row(0, title, 0xffffff, 0x203060);
         platform::draw_text_row(
             5, selected == 0 ? "> Cancel" : "  Cancel",
             0xffffff, selected == 0 ? 0x204080 : 0x000000);
@@ -621,11 +1003,15 @@ bool FullScreenEditor::confirm_delete_line() {
             6, selected == 1 ? "> Delete" : "  Delete",
             0xffffff, selected == 1 ? 0x204080 : 0x000000);
         const int key = platform::get_char();
+        last_editor_key_ = key;
+        if (input_owner_.begin(key, platform::last_key_repeat())) continue;
         if (key == kUp || key == kDown) selected = 1 - selected;
         else if (enter_key(key)) {
+            input_owner_.consume(key);
             platform::clear_lcd_color(0x000000);
             return selected == 1;
         } else if (key == kEscape || key == 0x1b) {
+            input_owner_.consume(key);
             platform::clear_lcd_color(0x000000);
             return false;
         }
@@ -671,10 +1057,11 @@ bool FullScreenEditor::goto_line() {
 }
 
 int FullScreenEditor::confirm_exit() {
+    input_owner_.consume(last_editor_key_);
     int selected = 2; // Cancel is the safe default.
     while (true) {
         platform::clear_lcd_color(0x000000);
-        platform::draw_text_row(0, "UNSAVED CHANGES", 0xffffff, 0x203060);
+        platform::draw_legacy_text_row(0, "UNSAVED CHANGES", 0xffffff, 0x203060);
         static const char* options[] = {
             "Save", "Keep Unsaved", "Cancel"
         };
@@ -686,10 +1073,12 @@ int FullScreenEditor::confirm_exit() {
                 selected == i ? 0x204080 : 0x000000);
         }
         const int key = platform::get_char();
+        last_editor_key_ = key;
+        if (input_owner_.begin(key, platform::last_key_repeat())) continue;
         if (key == kUp && selected > 0) --selected;
         else if (key == kDown && selected < 2) ++selected;
-        else if (enter_key(key)) return selected;
-        else if (key == kEscape || key == 0x1b) return 2;
+        else if (enter_key(key)) { input_owner_.consume(key); return selected; }
+        else if (key == kEscape || key == 0x1b) { input_owner_.consume(key); return 2; }
     }
 }
 
@@ -709,11 +1098,37 @@ bool FullScreenEditor::exit_requested() {
 }
 
 EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_type) {
+    struct CursorLease {
+        bool previous=platform::command_input_cursor_enabled;
+        ~CursorLease() {
+            platform::command_input_cursor_enabled=previous;
+            if(platform::terminal_console_enabled()) platform::serial_put_string_raw(previous?"\x1b[?25h":"\x1b[?25l");
+        }
+    } cursor_lease;
+    kana_dictionary::IdlePreparationScope preparation_scope(true);
     if (!program_.ready()) return {};
+    composition_.clear();
+    composition_.set_mode(editor_preferences::input_mode);
+    popup_.close();
+    input_owner_.reset();
+    pending_action_ = PendingAction::None;
+    struct ScreenLease {
+        TextScreenMode previous=runtime_screen::current;
+        bool old_editor_active=runtime_screen::editor_active;
+        ScreenLease() { runtime_screen::editor_active=true; }
+        ~ScreenLease() {
+            runtime_screen::editor_active=old_editor_active;
+            // Also restore the normal viewport when both modes are TEXT16.
+            runtime_screen::set(previous);
+        }
+    } screen_lease;
+    model_.set_screen_mode(runtime_screen::editor_mode);
+    if(!runtime_screen::set(model_.screen_mode())) return {};
+    // Layout is configured after the standard overlays have released their rows.
     editor_perf::reset();
     (void)history_.begin();
     model_.set_history(history_.ready() ? &history_ : nullptr);
-    model_.configure_viewport(kVisibleLines, body_columns());
+    model_.configure_viewport(visible_lines(), body_columns());
     if (!model_.begin()) {
         history_.end();
         return {};
@@ -733,20 +1148,50 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
     platform::clear_lcd_color(0x000000);
     render_full();
 
+    utf8::InputCharacter input_character;
     bool finished = false;
     EditorExitAction exit_action = EditorExitAction::Exit;
     while (!finished) {
+        platform::command_input_cursor_enabled=cursor_lease.previous && !composition_.selecting() && !popup_.is_open();
+        if(platform::terminal_console_enabled()) platform::serial_put_string_raw(platform::command_input_cursor_enabled?"\x1b[?25h":"\x1b[?25l");
         const int key = platform::get_char();
+        last_editor_key_ = key;
+        if(!utf8::text_byte_event(key)) input_character.reset();
         editor_perf::key_event();
-        const bool shift = platform::shift_held();
-        const int command_key = editor_command_key(key, shift);
+        const bool shift = platform::last_key_shift();
+        const bool repeat = platform::last_key_repeat();
+        const int command_key = input_hotkeys::normalize_function_key(key, shift);
         const EditorVisualPosition previous_position =
             model_.current_visual_position();
         const EditorVisualPosition previous_top = model_.visual_top();
         bool redraw_all = false;
         bool redraw_navigation = false;
 
+        bool popup_run = false;
+        if (handle_popup_event(key, shift, repeat, popup_run)) {
+            if (popup_run) {
+                exit_action = EditorExitAction::Run;
+                finished = true;
+            }
+            continue;
+        }
+        if (key == kHome || key == input_hotkeys::ControlCenter) {
+            if (!repeat) {
+                open_popup(PopupPage::Main);
+                popup_.claim({key, shift, repeat});
+            }
+            continue;
+        }
+
         if (key == input_hotkeys::Run) {
+            if (repeat) continue;
+            input_owner_.consume(key);
+            if (composition_.pending()) {
+                pending_action_ = PendingAction::Run;
+                open_popup(PopupPage::Pending);
+                popup_.claim({key, shift, repeat});
+                continue;
+            }
             if (!model_.commit()) {
                 set_model_error();
                 render_full();
@@ -758,6 +1203,7 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
             }
             continue;
         }
+        if (handle_composition_event(key, command_key, repeat)) continue;
         if (key == input_hotkeys::Outdent || key == input_hotkeys::ShiftTab) {
             if (model_.structured()) {
                 if (!model_.outdent()) set_model_error();
@@ -778,6 +1224,7 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
         if (!shift &&
             (key == kLeft || key == kRight ||
              key == kUp || key == kDown)) {
+            const auto burst_top=model_.visual_top();
             navigation_viewport_changed_ = false;
             navigation_burst_active_ = false;
             navigation_burst_step(key);
@@ -791,7 +1238,7 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
 
             platform::set_cursor_visible(false);
             if (navigation_viewport_changed_) {
-                render_full();
+                render_scrolled(burst_top);
             } else {
                 render_location();
                 position_cursor();
@@ -825,7 +1272,7 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
             redraw_navigation = model_.move_left();
         } else if (key == kRight) {
             redraw_navigation = model_.move_right();
-        } else if (key == kHome) {
+        } else if (key == 0x01) { // Ctrl+A; Home now belongs to Editor MENU.
             redraw_navigation = model_.move_home();
         } else if (key == kEnd) {
             redraw_navigation = model_.move_end();
@@ -838,12 +1285,28 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
         } else if (key == kDelete) {
             if (!model_.delete_char() && !same_text(model_.error(), "OK")) set_model_error();
             redraw_all = true;
-        } else if (key >= 0x20 && key <= 0x7e) {
-            redraw_all = model_.insert_char(static_cast<char>(key));
-            if (!redraw_all) set_model_error();
+        } else if ((key >= 0x20 && key <= 0x7e) || utf8::text_byte_event(key)) {
+            const char* text=nullptr;std::size_t size=0;
+            if(input_character.feed(key,text,size)) {
+                if(composition_.pending()) {
+                    const auto pending_bytes=composition_.finalized_size();
+                    if(pending_bytes+size>document_.max_body_length()-model_.length()) {
+                        set_message("INPUT TOO LONG - SOURCE / READING KEPT");redraw_all=true;
+                    } else {
+                        std::memcpy(composition_preview_,composition_.finalized(),pending_bytes);
+                        std::memcpy(composition_preview_+pending_bytes,text,size);
+                        const bool inserted=model_.insert_text_atomic(composition_preview_,pending_bytes+size);
+                        if(inserted) composition_.clear();else set_model_error();
+                        redraw_all=true;
+                    }
+                } else {
+                    redraw_all=model_.insert_text(text,size);
+                    if(!redraw_all) set_model_error();
+                }
+            }
         } else if (command_key == kF1) {
-            // SAVE automatically opens SAVE AS for an untitled program.
-            (void)save(false);
+            input_owner_.consume(key);
+            if (!repeat) (void)save(false);
             redraw_all = true;
         } else if (command_key == kF2) {
             (void)find(false);
@@ -860,9 +1323,6 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
             redraw_all = true;
         } else if (command_key == kF5) {
             (void)insert_line();
-            redraw_all = true;
-        } else if (command_key == kF6) {
-            (void)save(true);
             redraw_all = true;
         } else if (command_key == kF7) {
             (void)goto_line();
@@ -884,6 +1344,7 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
             }
             redraw_all = true;
         } else if (key == kEscape || key == 0x1b) {
+            input_owner_.consume(key);
             finished = exit_requested();
             redraw_all = !finished;
         } else if (enter_key(key)) {
@@ -892,12 +1353,13 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
         }
 
         if (redraw_all) {
-            render_full();
+            if(shift && (key==kUp || key==kDown)) render_scrolled(previous_top);
+            else render_full();
         } else if (redraw_navigation) {
             const EditorVisualPosition current_top = model_.visual_top();
             if (current_top.line != previous_top.line ||
                 current_top.subrow != previous_top.subrow) {
-                render_full();
+                render_scrolled(previous_top);
             } else {
                 render_navigation(previous_position);
             }
@@ -941,3 +1403,4 @@ EditorResult FullScreenEditor::run(std::int32_t initial_line, const char* error_
 }
 
 } // namespace rmb
+

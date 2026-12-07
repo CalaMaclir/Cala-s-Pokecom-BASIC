@@ -1,0 +1,22 @@
+[
+  {
+    "font": "Shinonome 16 Gothic",
+    "glyph_count": 7068,
+    "mapping_count": 7068,
+    "file_size": 308096,
+    "crc32": "51985F8A",
+    "missing_glyphs": 32,
+    "sha256": "a0f0c5e2a73479ebd0dfe424d0fee3f622d4d19a9aed7a253e46da9f52c7547c",
+    "file": "SHINOGO16.CPF"
+  },
+  {
+    "font": "Shinonome 16 Mincho",
+    "glyph_count": 7068,
+    "mapping_count": 7068,
+    "file_size": 308096,
+    "crc32": "712C2F96",
+    "missing_glyphs": 32,
+    "sha256": "5a2b889095aa371cc704f29137eb08da9cb93619ac8b823ddc64dd5265f3a069",
+    "file": "SHINOMIN16.CPF"
+  }
+]

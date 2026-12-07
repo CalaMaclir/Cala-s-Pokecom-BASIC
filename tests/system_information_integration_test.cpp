@@ -1,6 +1,7 @@
 #include "benchmark_platform.hpp"
 #include "system_information.hpp"
 #include "soak_support.hpp"
+#include "firmware_version.hpp"
 int main() {
     rmb::Repl repl;
     rmb::SystemInformation info;
@@ -14,7 +15,7 @@ int main() {
     std::string report;
     auto sink=[](const char* s,void* p){*static_cast<std::string*>(p)+=s;return true;};
     assert(info.render_serial(sink,&report));
-    for(const char* field:{"Firmware","v0.94","RP2350","Memory","Storage","Network","Serial","Audio","Keyboard","Paused","music/song.mp3","Not attempted"})
+    for(const char* field:{"Firmware","v" RMB_VERSION,"RP2350","Memory","Storage","Network","Serial","Audio","Keyboard","Paused","music/song.mp3","Not attempted"})
         assert(report.find(field)!=std::string::npos);
     assert(!info.overflow);
     // S exports the captured snapshot; a subsequent live audio change does not mutate it.

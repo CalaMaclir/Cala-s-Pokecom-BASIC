@@ -201,6 +201,7 @@ const char* owner_name() {
 bool firmware_owns_card() { return owner() == Owner::Firmware; }
 
 bool begin_usb_host_ownership() {
+    if(before_media_handoff) before_media_handoff();
     if (storage_locked) { set_error("STORAGE BUSY"); return false; }
     if (!mounted || !card_present() || !sd_device) {
         set_error("SD CARD NOT AVAILABLE");
@@ -220,6 +221,7 @@ bool begin_usb_host_ownership() {
         return false;
     }
     mounted = false;
+    invalidate_media_cache();
     const int synced = sd_device->sync ? sd_device->sync(sd_device) : 0;
     const std::uint64_t bytes = sd_device->size ? sd_device->size(sd_device) : 0;
     const std::uint64_t blocks = bytes / usb_block_size();
@@ -227,6 +229,7 @@ bool begin_usb_host_ownership() {
         blocks > std::numeric_limits<std::uint32_t>::max()) {
         if (mount_firmware_fs() != -1) {
             mounted = true;
+    invalidate_media_cache();
             storage_owner.store(Owner::Firmware, std::memory_order_release);
         } else {
             storage_owner.store(Owner::Unavailable, std::memory_order_release);
@@ -304,6 +307,7 @@ void poll() {
         return;
     }
     mounted = true;
+    invalidate_media_cache();
     msc_blocks = 0;
     storage_owner.store(Owner::Firmware, std::memory_order_release);
     usb_event.store(UsbEvent::ReturnedToFirmware, std::memory_order_release);
@@ -345,6 +349,7 @@ bool recover_firmware_ownership() {
         return false;
     }
     mounted = true;
+    invalidate_media_cache();
     msc_blocks = 0;
     pending_return.store(PendingReturn::None, std::memory_order_release);
     storage_owner.store(Owner::Firmware, std::memory_order_release);
@@ -404,6 +409,11 @@ bool card_present() {
     sleep_ms(2);
     return gpio_get(kSdDetectPin) == 0;
 }
+bool card_present_fast() {
+    // Callers must first establish the detect pin through ordinary admission.
+    // Cooperative dictionary ticks keep that operation's SD lease throughout.
+    return gpio_get(kSdDetectPin) == 0;
+}
 
 bool init() {
     if (!regular_io_allowed()) return false;
@@ -459,11 +469,13 @@ bool init() {
     }
 
     mounted = true;
+    invalidate_media_cache();
     set_error("OK");
     return true;
 }
 
 bool remount() {
+    if(before_media_handoff) before_media_handoff();
     if (!regular_io_allowed()) return false;
     if (mounted) {
         if (fs_unmount("/") == -1) {
@@ -471,6 +483,7 @@ bool remount() {
             return false;
         }
         mounted = false;
+    invalidate_media_cache();
     }
 
     sleep_ms(20);
@@ -901,6 +914,7 @@ bool write_root_text(const char* filename, const char* text) {
         return false;
     }
 
+    notify_content_write(path);
     FILE* fp = std::fopen(path, "wb");
     if (!fp) {
         set_error("CANNOT OPEN FILE");
@@ -966,6 +980,7 @@ bool save_screenshot(
     char path[96] = {};
     if (!make_bmp_path(name, path, sizeof(path))) return false;
 
+    notify_content_write(path);
     FILE* fp = std::fopen(path, "wb");
     if (!fp) {
         set_error("CANNOT OPEN FILE");

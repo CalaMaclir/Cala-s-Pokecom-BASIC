@@ -182,4 +182,3 @@ int main(int argc,char** argv) {
     if(!paired)std::cout<<"]}\n";
     return 0;
 }
-

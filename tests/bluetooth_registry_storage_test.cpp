@@ -41,6 +41,12 @@ int main() {
     assert(forget_device(address, 1));
     assert(!lookup_device(address, result, 1));
     assert(!lookup_device(address, result));
+    assert(remember_device(address,"PC",Profile::FilePush));
+    assert(bytes[4]==2 && lookup_device(address,result) && result.profile==Profile::FilePush);
+    assert(!remember_device(address,"Classic keyboard",Profile::HidKeyboard));
+    assert(lookup_device(address,result) && result.profile==Profile::FilePush);
+    assert(forget_device(address));
+    assert(!lookup_device(address,result));
     assert(clear_devices());
     assert(!lookup_device(address, result));
 }

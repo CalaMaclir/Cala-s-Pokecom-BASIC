@@ -16,6 +16,11 @@
 #define MEMP_NUM_ARP_QUEUE 10
 #define PBUF_POOL_SIZE 24
 
+// HTTPS bulk receive: eight full Ethernet TCP segments in flight. Keep the
+// existing pool count; account for its larger buffers in the ARM SRAM audit.
+#define TCP_MSS 1460
+#define TCP_WND (8 * TCP_MSS)
+
 #define LWIP_ARP 1
 #define LWIP_ETHERNET 1
 #define LWIP_ICMP 1

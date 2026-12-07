@@ -67,6 +67,7 @@ int us_symbol(std::uint8_t usage, bool shift) {
 void KeyboardCore::reset() {
     queue_read_ = queue_write_ = 0;
     last_key_repeat_ = false;
+    last_key_shift_ = false;
     std::memset(last_keys_, 0, sizeof(last_keys_));
     key_count_ = 0;
     modifiers_ = 0;
@@ -84,6 +85,7 @@ bool KeyboardCore::enqueue(int code, bool repeat) {
     }
     queue_[queue_write_] = code;
     queue_repeat_[queue_write_] = repeat;
+    queue_shift_[queue_write_] = shift_held();
     queue_write_ = next;
     return true;
 }
@@ -141,7 +143,7 @@ int KeyboardCore::translate_usage(
     case 0x29: return kKeyEscape;
     case 0x2a: return 0x08;
     case 0x2b: return shift ? input_hotkeys::ShiftTab : '\t';
-    case 0x2c: return ' ';
+    case 0x2c: return input_hotkeys::control_space(ctrl, ' ');
     case 0x39: return -1; // Caps Lock is handled as state, not text.
     case 0x3a: return 0x81;
     case 0x3b: return 0x82;
@@ -269,10 +271,12 @@ void KeyboardCore::service_repeat(std::uint32_t now_ms) {
 
 int KeyboardCore::read_key(std::uint32_t now_ms) {
     last_key_repeat_ = false;
+    last_key_shift_ = false;
     service_repeat(now_ms);
     if (queue_read_ == queue_write_) return -1;
     const int code = queue_[queue_read_];
     last_key_repeat_ = queue_repeat_[queue_read_];
+    last_key_shift_ = queue_shift_[queue_read_];
     queue_read_ = (queue_read_ + 1u) % kQueueCapacity;
     return code;
 }

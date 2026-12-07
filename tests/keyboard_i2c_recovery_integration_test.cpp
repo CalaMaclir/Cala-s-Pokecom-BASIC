@@ -5,6 +5,62 @@
 int main() {
     using namespace rmb::picocalc::keyboard;
 
+    // ClockworkPi MCU Shift+arrow entries emit page codes (d6/d7). HOLD
+    // events must reach the candidate owner, and release must stop the burst.
+    for(int page:{0xd6,0xd7}) {
+        reset_fake_hardware();init();assert(boot_until_ready());
+        key_events.emplace_back(1,0xa2);key_events.emplace_back(1,page);
+        assert(poll_for_key()==page && shift_held() && !last_key_repeat());
+        assert(navigation_key_held(page));
+        key_events.emplace_back(2,page);
+        assert(poll_for_key()==page && last_key_repeat());
+        key_events.emplace_back(3,page);key_events.emplace_back(3,0xa2);
+        key_events.emplace_back(1,'x');assert(poll_for_key()=='x');
+        assert(!navigation_key_held(page) && !shift_held());
+    }
+
+    // Ctrl+Space is a local command, including the MCU's state-1 HOLD
+    // encoding. Its repeats must remain the same command until release.
+    for (int control : {0xa5, 0x7e}) for (bool caps : {false, true}) {
+        reset_fake_hardware(); init(); assert(boot_until_ready());
+        set_caps_lock(caps);
+        key_events.emplace_back(1, control);
+        key_events.emplace_back(1, ' ');
+        assert(poll_for_key() == rmb::input_hotkeys::ToggleKana);
+        assert(!last_key_repeat());
+        rmb::input_hotkeys::EventOwner owner;
+        assert(!owner.begin(rmb::input_hotkeys::ToggleKana, last_key_repeat()));
+        owner.consume(rmb::input_hotkeys::ToggleKana);
+        for (int state : {1, 2}) {
+            key_events.emplace_back(state, ' ');
+            assert(poll_for_key() == rmb::input_hotkeys::ToggleKana);
+            assert(last_key_repeat());
+            assert(owner.begin(rmb::input_hotkeys::ToggleKana, last_key_repeat()));
+        }
+        key_events.emplace_back(3, ' ');
+        key_events.emplace_back(1, ' ');
+        assert(poll_for_key() == rmb::input_hotkeys::ToggleKana);
+        assert(!last_key_repeat()); // An independent press with Ctrl held.
+        key_events.emplace_back(3, control);
+        key_events.emplace_back(1, ' ');
+        assert(poll_for_key() == rmb::input_hotkeys::ToggleKana);
+        assert(last_key_repeat()); // Ctrl release must not leak repeat text.
+        key_events.emplace_back(3, ' ');
+        key_events.emplace_back(1, ' ');
+        assert(poll_for_key() == ' ' && !last_key_repeat());
+        key_events.emplace_back(1, ' ');
+        assert(poll_for_key() == ' '); // Ordinary MCU text repeat is preserved.
+        key_events.emplace_back(3, ' ');
+        key_events.emplace_back(1, control);
+        key_events.emplace_back(1, 'a');
+        assert(poll_for_key() == 1); // Existing control-letter contract.
+        key_events.emplace_back(0, ' ');
+        key_events.emplace_back(1, 0);
+        key_events.emplace_back(1, '?');
+        assert(poll_for_key() == '?'); // Empty/NUL is never a toggle.
+        key_events.emplace_back(3, control);
+    }
+
     // Execute actual MCU event decoding, including state-2 repeat suppression.
     reset_fake_hardware();init();assert(boot_until_ready());
     for (bool caps : {false,true}) for (bool shift : {false,true}) {
@@ -76,10 +132,19 @@ int main() {
 
     // Auxiliary success must not hide repeated key-register failures.
     int battery_percent; bool battery_charging;
+    assert(!read_battery(battery_percent, battery_charging));
+    assert(battery_percent == -1 && !battery_charging);
+    assert(read_key() == -1);
+    sleep_ms(16); assert(read_key() == -1);
+    assert(read_battery(battery_percent, battery_charging));
+    assert(battery_percent == 80 && !battery_charging);
     for (unsigned failure = 1; failure <= 2; ++failure) {
         pointer_failures = 1;
         assert(read_key() == -1);
+        sleep_ms(2000);
         assert(read_battery(battery_percent, battery_charging));
+        assert(read_key() == -1 && selected_register == 0x0b);
+        sleep_ms(16); assert(read_key() == -1); // Actual auxiliary I2C success.
         assert(diag().consecutive_errors == failure);
         assert(diag().health == Health::Degraded);
     }
@@ -129,12 +194,96 @@ int main() {
     key_events.emplace_back(1, 'a'); assert(read_key() == -1);
     const int selected = selected_register;
     int percent; bool charging;
-    assert(!read_battery(percent, charging));
+    assert(read_battery(percent, charging) && percent == 80 && !charging);
     unsigned char level; assert(!get_lcd_backlight(level));
     RtcDateTime rtc; assert(!read_rtc(rtc));
     assert(selected_register == selected);
     reconfigure_bus_clock(); assert(baud_calls == 1);
     assert(poll_for_key() == 'v');
+
+    // Sampling while a key response is pending must preserve the dequeued key.
+    // All other users must also leave a pending battery response untouched.
+    reset_fake_hardware(); init();
+    const int cold_writes = i2c_write_calls;
+    assert(!read_battery(percent, charging) && percent == -1 && !charging);
+    assert(i2c_write_calls == cold_writes); // No I2C during boot quiet.
+    assert(boot_until_ready());
+    battery_reply = 0x80 | 73;
+    key_events.emplace_back(1, 'k');
+    // The queued initial battery query is serviced without a blocking sleep.
+    auto before_battery = fake_us;
+    assert(read_key() == -1 && selected_register == 0x0b);
+    assert(fake_us - before_battery <= 5000u && poll_pending());
+    const int battery_writes = i2c_write_calls;
+    unsigned char ignored_level = 0;
+    unsigned char ignored_bios = 0;
+    assert(!read_battery(percent, charging));
+    assert(!get_lcd_backlight(ignored_level));
+    assert(!read_bios_version(ignored_bios));
+    assert(!read_rtc(rtc));
+    assert(!write_rtc(rtc));
+    assert(i2c_write_calls == battery_writes && selected_register == 0x0b);
+    sleep_ms(16); assert(read_key() == -1);
+    assert(read_battery(percent, charging) && percent == 73 && charging);
+    assert(poll_for_key() == 'k');
+    const int cached_reads = i2c_read_calls;
+    for (int i = 0; i < 100; ++i)
+        assert(read_battery(percent, charging) && percent == 73 && charging);
+    assert(i2c_read_calls == cached_reads); // Cached reads do no I2C work.
+
+    sleep_ms(2000);
+    key_events.emplace_back(1, 'q');
+    assert(read_key() == -1 && selected_register == 0x09);
+    assert(read_battery(percent, charging) && percent == 73 && charging);
+    assert(selected_register == 0x09); // Do not overwrite a queued key reply.
+    sleep_ms(16); assert(read_key() == 'q');
+    assert(read_key() == -1 && selected_register == 0x0b);
+    const auto errors_before_battery = diag().total_errors;
+    read_failures = 1;
+    sleep_ms(16); assert(read_key() == -1);
+    assert(read_battery(percent, charging) && percent == 73 && charging);
+    assert(diag().total_errors == errors_before_battery + 1);
+    assert(diag().health == Health::Degraded); // Retention must not hide errors.
+    // Retain the sample through Lost and the recovery handshake as well.
+    pointer_failures = 2;
+    assert(read_key() == -1); assert(read_key() == -1);
+    assert(diag().health == Health::Lost);
+    assert(read_battery(percent, charging) && percent == 73 && charging);
+    service_keyboard_ms(1500);
+    assert(diag().health == Health::Ok);
+    assert(read_battery(percent, charging) && percent == 73 && charging);
+    battery_reply = 45;
+    sleep_ms(2000); assert(read_battery(percent, charging));
+    key_events.emplace_back(1, '!');
+    assert(poll_for_key() == '!');
+    assert(read_battery(percent, charging) && percent == 45 && !charging);
+    // A genuine reinitialization has no known sample; never invent a percent.
+    init(); assert(!read_battery(percent, charging) && percent == -1 && !charging);
+
+    // Failed first sample remains unknown. A pointer fault never turns the
+    // old MCU response into a battery reading, and retries are rate limited.
+    reset_fake_hardware(); init(); assert(boot_until_ready());
+    assert(!read_battery(percent, charging)); pointer_failures = 1;
+    assert(read_key() == -1);
+    assert(!read_battery(percent, charging) && percent == -1 && !charging);
+    const auto errors_after_battery_pointer = diag().total_errors;
+    key_events.emplace_back(1, '?'); assert(poll_for_key() == '?');
+    assert(diag().total_errors == errors_after_battery_pointer);
+    battery_reply = 0xff;
+    sleep_ms(2000); assert(!read_battery(percent, charging));
+    key_events.emplace_back(1, '?'); assert(poll_for_key() == '?');
+    assert(read_battery(percent, charging) && percent == 100 && charging);
+
+    // The two-second refresh interval must survive the 32-bit millisecond wrap.
+    reset_fake_hardware(); fake_us = (std::uint64_t{0xffffffffu} - 1000u) * 1000u;
+    init(); assert(boot_until_ready());
+    assert(!read_battery(percent, charging));
+    key_events.emplace_back(1, '?'); assert(poll_for_key() == '?');
+    assert(read_battery(percent, charging) && percent == 80);
+    sleep_ms(2000); battery_reply = 0;
+    assert(read_battery(percent, charging) && percent == 80);
+    key_events.emplace_back(1, '?'); assert(poll_for_key() == '?');
+    assert(read_battery(percent, charging) && percent == 0 && !charging);
 
     // Startup failures reinitialize only the RP2350 controller. No clocks or
     // STOP are driven, and an unread MCU key survives until READY.
@@ -173,6 +322,10 @@ int main() {
     // LOST releases host repeat/modifiers immediately, even during failed
     // recovery. Repeated successful recovery never consumes the key FIFO.
     for (int cycle = 0; cycle < 3; ++cycle) {
+        key_events.emplace_back(1, 0xa5); // Ctrl
+        key_events.emplace_back(1, ' ');
+        assert(poll_for_key() == rmb::input_hotkeys::ToggleKana);
+        key_events.emplace_back(3, 0xa5);
         key_events.emplace_back(1, 0xa1); // Alt
         key_events.emplace_back(1, 0xa2); // Shift
         key_events.emplace_back(1, 0xb7); // Right
@@ -186,7 +339,10 @@ int main() {
         service_keyboard_ms(1500);
         assert(diag().health == Health::Lost && !navigation_key_held(0xb7));
         controller_missing = false;
+        key_events.emplace_back(1, ' ');
+        key_events.emplace_back(3, ' ');
         key_events.emplace_back(1, 'e');
+        assert(poll_for_key(600) == ' '); // no stale ToggleKana ownership
         assert(poll_for_key(600) == 'e'); // no stale Alt+E or Shift
         assert(diag().health == Health::Ok);
         assert(key_events.empty());

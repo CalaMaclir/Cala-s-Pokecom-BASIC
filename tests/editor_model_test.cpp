@@ -55,6 +55,12 @@ public:
         error_ = "OK"; return true;
     }
     const char* error() const override { return error_; }
+    bool replace_line_pair(std::int32_t a,const char* at,std::int32_t b,const char* bt) override {
+        const auto before=lines;
+        const bool ok=(at ? set_line(a,at) : erase_line(a)) && (bt ? set_line(b,bt) : erase_line(b));
+        if(!ok) lines=before;
+        return ok;
+    }
     std::vector<Line> lines;
     bool fail_commit = false;
     mutable std::size_t metadata_reads = 0;
@@ -437,9 +443,59 @@ void cached_cursor_row_and_navigation_reads() {
     }
 }
 
+void utf8_editing() {
+    using namespace rmb;
+    FakeDocument doc;doc.lines={{10,"ABC日本語XYZ"},{30,"次の行"}};
+    MemoryHistory history;EditorModel model(doc,&history);
+    model.set_screen_mode(TextScreenMode::Text16);model.configure_viewport(4,9);assert(model.begin());
+    const std::size_t boundaries[]={0,1,2,3,6,9,12,13,14,15};
+    for(auto at:boundaries) { assert(model.cursor()==at);model.move_right(); }
+    for(std::size_t i=9;i>0;--i) { assert(model.move_left());assert(model.cursor()==boundaries[i-1]); }
+    assert(model.find("本",false));assert(model.cursor()==6);
+    assert(model.current_visual_position().subrow==0 && model.cursor_visual_column()==5);
+    assert(model.move_right());assert(model.backspace());assert(std::string(model.body())=="ABC日語XYZ");
+    assert(model.undo());assert(std::string(model.body())=="ABC日本語XYZ");assert(model.cursor()==9);
+    assert(model.redo());assert(std::string(model.body())=="ABC日語XYZ");assert(model.cursor()==6);
+    assert(model.delete_char());assert(std::string(model.body())=="ABC日XYZ");
+    assert(model.undo());assert(model.insert_text("本",3));assert(utf8::valid(model.body(),model.length()));
+    assert(model.move_left());assert(model.split_line(20));
+    assert(doc.lines[0].body=="ABC日" && doc.lines[1].body=="本語XYZ");
+    assert(model.undo());assert(doc.lines.size()==2 && std::string(model.body())=="ABC日本語XYZ");
+    assert(model.redo());assert(model.join_line(true));assert(std::string(model.body())=="ABC日本語XYZ");
+    model.move_end();assert(model.insert_tab());assert(utf8::valid(model.body(),model.length()));
+    assert(model.undo());assert(model.move_home());assert(model.find("語",false));assert(model.cursor()==9);
+    model.set_screen_mode(TextScreenMode::Legacy);assert(model.cursor_visual_column()==5);
+    // A wide glyph at the right edge wraps as a whole and leaves a blank cell.
+    doc.lines={{10,"12345678日本"}};assert(model.begin());model.set_screen_mode(TextScreenMode::Text16);
+    assert(model.find("日",false));assert(model.current_visual_position().subrow==1 && model.cursor_visual_column()==0);
+    const auto first=model.visual_slice(model.body(),model.length(),0),second=model.visual_slice(model.body(),model.length(),1);
+    assert(first.begin==0 && first.end==8 && first.columns==8);
+    assert(second.begin==8 && second.end==14 && second.columns==4);
+    assert(model.move_up());assert(model.cursor()==0);assert(model.move_down());assert(model.cursor()==8);
+    // Invalid source bytes are preserved until explicitly edited, never normalized.
+    const std::string invalid="A"+std::string("\xe3\x81",2)+"Z";
+    doc.lines={{10,invalid}};assert(model.begin());model.move_end();
+    while(model.move_left()) assert(utf8::is_boundary(model.body(),model.length(),model.cursor()));
+    assert(model.commit());assert(doc.lines[0].body==invalid);
+    assert(model.move_right());assert(model.delete_char());assert(model.commit());
+    assert(doc.lines[0].body=="A"+std::string("\x81",1)+"Z");
+    FakeDocument small(4);small.lines={{10,"日"}};EditorModel bounded(small);assert(bounded.begin());bounded.move_end();
+    assert(!bounded.insert_text("本",3));assert(std::string(bounded.body())=="日");
+    assert(!bounded.insert_text("\xe3\x81",2));assert(!bounded.line_dirty());
+}
+
 } // namespace
 
 int main() {
+    {
+        FakeDocument document;document.lines.push_back({10,"PRINT \"日本語\""});
+        rmb::EditorModel model(document);assert(model.begin());
+        assert(model.find("日本語",false));assert(model.cursor()==7);
+        assert(model.move_right());assert(model.cursor()==10);
+        assert(model.backspace());assert(std::string(model.body())=="PRINT \"本語\"");
+        assert(model.commit());assert(document.lines[0].body=="PRINT \"本語\"");
+    }
+    utf8_editing();
     tab_indentation();
     cursor_and_editing(); navigation_and_viewport();
     visual_wrap_boundaries_and_navigation(); wrapped_viewport_mapping();
@@ -448,5 +504,15 @@ int main() {
     find_and_goto(); insertion_and_deletion();
     psram_history_undo_redo(); psram_history_lines_and_fallback();
     cached_cursor_row_and_navigation_reads();
+    // Joining ASCII and UTF-8 is now supported without breaking characters.
+    {
+        FakeDocument document;document.lines={{10,"ABC"},{20,"日本語"}};
+        rmb::EditorModel model(document);assert(model.begin());assert(model.move_end());
+        assert(model.delete_char());assert(document.lines.size()==1);
+        assert(document.lines[0].body=="ABC日本語");
+        assert(model.move_right());assert(model.cursor()==6);
+        assert(model.insert_char('X'));assert(model.commit());
+        assert(document.lines[0].body=="ABC日X本語");
+    }
     std::puts("Editor model: PASS");
 }

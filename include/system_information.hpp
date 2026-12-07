@@ -6,7 +6,7 @@
 #include <algorithm>
 namespace rmb {
 struct SystemInformation {
-    static constexpr std::size_t capacity = 88;
+    static constexpr std::size_t capacity = 104;
     struct Row { char text[128] = {}; bool heading = false; };
     Row rows[capacity] = {};
     std::size_t count = 0;

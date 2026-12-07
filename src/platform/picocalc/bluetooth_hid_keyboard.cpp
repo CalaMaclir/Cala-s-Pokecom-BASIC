@@ -462,7 +462,7 @@ void packet_handler(
                 authentication_target_locked(address) ||
                 (bluetooth::lookup_device(address, record) &&
                  record.profile == bluetooth::Profile::HidKeyboard);
-            if (!bluetooth_enabled || hid_cid || !trusted ||
+            if (!bluetooth_enabled || !bluetooth_manager::keyboard_reconnect_available_locked() || hid_cid || !trusted ||
                 hid_subevent_incoming_connection_get_status(packet) !=
                     ERROR_CODE_SUCCESS) {
                 hid_host_decline_connection(incoming_cid);
@@ -918,6 +918,7 @@ KeyboardLayout layout() {
 }
 
 bool last_key_repeat() { return keyboard.last_key_repeat(); }
+bool last_key_shift() { return keyboard.last_key_shift(); }
 
 int read_key() {
     if (!wireless::initialized()) return -1;

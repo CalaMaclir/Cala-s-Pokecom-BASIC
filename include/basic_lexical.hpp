@@ -6,7 +6,7 @@ inline void skip_spaces(const char*& p) {
     while (*p == ' ' || *p == '\t') ++p;
 }
 inline bool identifier_char(char c) {
-    return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '$';
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '$' || c == '#' || c == '%';
 }
 // Same whitespace, case and identifier-boundary rules as Parser::match_word.
 inline bool match_word(const char*& p, const char* word) {
