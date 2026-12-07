@@ -14,6 +14,10 @@
 #include "system_controls.hpp"
 #include "vm.hpp"
 #include "wifi_profiles.hpp"
+#include "font_service.hpp"
+#include "editor_preferences.hpp"
+#include "input_hotkeys.hpp"
+#include "dictionary_preferences.hpp"
 
 namespace rmb {
 namespace storage { struct DirectoryEntry; }
@@ -22,6 +26,20 @@ struct SystemInformation;
 class Repl {
 public:
     void run();
+    ~Repl() {
+        if (editor_preferences::context == this) {
+            editor_preferences::save = nullptr;
+            editor_preferences::context = nullptr;
+        }
+        if (program_input_preferences::context == this) {
+            program_input_preferences::save = nullptr;
+            program_input_preferences::context = nullptr;
+        }
+        if (kana_dictionary::preferences::context == this) {
+            kana_dictionary::preferences::save = nullptr;
+            kana_dictionary::preferences::context = nullptr;
+        }
+    }
 
 private:
     bool handle_prompt_special(int key);
@@ -34,7 +52,16 @@ private:
     };
 
     struct Settings {
+        TextScreenMode runtime_screen = TextScreenMode::Legacy;
+        TextScreenMode editor_screen = TextScreenMode::Legacy;
+        kana_input::Mode input_mode = kana_input::Mode::English;
+        kana_input::Mode last_kana_mode = kana_input::Mode::Hiragana;
+        kana_input::Mode program_input_mode = kana_input::Mode::English;
+        kana_input::Mode program_last_kana_mode = kana_input::Mode::Hiragana;
+        char selected_dictionary[80] = "SKK_M.CPD";
+        char text16_font[80] = "SHINOGO16.CPF";
         bool status_enabled = true;
+        ExecutionEngine execution_engine = ExecutionEngine::VM;
         ProgramStorageMode storage_mode = ProgramStorageMode::Auto;
         std::uint8_t backlight = 160;
         std::uint8_t theme = 0;
@@ -96,8 +123,13 @@ private:
     void run_autorun();
 
     void load_settings();
-    void save_settings();
+    bool save_settings();
+    static bool persist_editor_preferences(TextScreenMode, kana_input::Mode, kana_input::Mode, void*);
+    static bool persist_program_input_preferences(kana_input::Mode, kana_input::Mode, void*);
+    static bool persist_dictionary_preferences(const char*, void*);
+    void menu_input_settings();
     void apply_settings();
+    void menu_fonts();
     void render_status();
     void command_xmodem(char* argument, bool receive);
     void command_ymodem(char* argument, bool receive);
@@ -139,7 +171,6 @@ private:
     void menu_bluetooth();
     void menu_bluetooth_keyboard();
     void menu_bluetooth_devices();
-    void menu_file_server();
     void menu_file_transfer();
     void menu_transfer_performance();
     void menu_usb_storage();
@@ -147,6 +178,7 @@ private:
     void menu_firmware();
     bool recover_after_sd_remount();
     void menu_program_storage();
+    void menu_execution_engine();
     void service_background();
     void print_program_error();
     void menu_power();
@@ -191,7 +223,8 @@ private:
         const char* prompt,
         char* output,
         std::size_t capacity,
-        const char* initial = nullptr
+        const char* initial = nullptr,
+        input_hotkeys::EventOwner* owner = nullptr
     );
     void command_sd(char* argument);
     void command_date(char* argument);
@@ -201,3 +234,4 @@ private:
 };
 
 } // namespace rmb
+

@@ -1,6 +1,7 @@
 #include "local_numeric_fusion.hpp"
 #include "basic_compiler.hpp"
 #include "basic_lexical.hpp"
+#include "typed_numeric.hpp"
 
 #include <cctype>
 #include <initializer_list>
@@ -17,11 +18,33 @@ namespace {
 
 enum class ExprType {
     Number,
+    Double,
+    Integer,
     String,
     Invalid
 };
 
+bool numeric(ExprType type) { return type==ExprType::Number||type==ExprType::Double||type==ExprType::Integer; }
+bool compatible(ExprType a,ExprType b) { return a==b||(numeric(a)&&numeric(b)); }
+ExprType expression_type(ValueType type) {
+    return type==ValueType::Double?ExprType::Double:type==ValueType::Integer?ExprType::Integer:
+           type==ValueType::String?ExprType::String:ExprType::Number;
+}
+ExprType promoted(ExprType a,ExprType b,bool dbl=false) {
+    return dbl||a==ExprType::Double||b==ExprType::Double?ExprType::Double:
+           a==ExprType::Number||b==ExprType::Number?ExprType::Number:ExprType::Integer;
+}
+
 int function_id(const char* name) {
+    if(!std::strcmp(name, "ERR"))return FnId::ERR;
+    if(!std::strcmp(name, "ERL"))return FnId::ERL;
+    if(!std::strcmp(name, "LBOUND"))return FnId::LBOUND;
+    if(!std::strcmp(name, "UBOUND"))return FnId::UBOUND;
+    if(!std::strcmp(name, "EOF"))return FnId::EOF_FILE;
+    if (!std::strcmp(name, "FORMAT$")) return FnId::FORMATS;
+    if (!std::strcmp(name, "CDBL")) return FnId::CDBL;
+    if (!std::strcmp(name, "CSNG")) return FnId::CSNG;
+    if (!std::strcmp(name, "CINT")) return FnId::CINT;
     if (std::strcmp(name, "ABS") == 0) return FnId::ABS;
     if (std::strcmp(name, "INT") == 0) return FnId::INT;
     if (std::strcmp(name, "VAL") == 0) return FnId::VAL;
@@ -90,7 +113,7 @@ OpCode numeric_compare_opcode(OpCode op) {
 }
 
 bool function_returns_string(int id) {
-    return id == FnId::STRS ||
+    return id == FnId::FORMATS || id == FnId::STRS ||
            id == FnId::CHRS ||
            id == FnId::LEFTS ||
            id == FnId::RIGHTS ||
@@ -103,14 +126,27 @@ bool function_returns_string(int id) {
 }
 
 bool zero_arg_function(int id) {
-    return id == FnId::RND || id == FnId::PI || id == FnId::TIMER ||
+    return id == FnId::ERR || id == FnId::ERL || id == FnId::RND || id == FnId::PI || id == FnId::TIMER ||
            id == FnId::INKEY;
 }
 
 struct CompileControl {
+    struct Constant {
+        char name[kSymbolNameLength]={};
+        int scope=-1;
+        NumericValue number{};
+        std::uint16_t text=0;
+        bool string=false;
+    };
+    Constant* constants=nullptr;
+    std::size_t constant_count=0;
+    bool explicit_variables=false, statement_seen=false;
+    std::uint64_t declared_scalars=0,declared_arrays=0;
+    ~CompileControl(){std::free(constants);}
+
     struct Depths {
         std::uint8_t for_depth=0, while_depth=0, do_depth=0, if_depth=0;
-        std::uint8_t select_depth=0;
+        std::uint8_t select_depth=0, try_depth=0;
     };
     struct ForEntry {
         int slot = -1;
@@ -151,10 +187,14 @@ struct CompileControl {
     };
     SelectEntry select_stack[16]={};
     std::size_t select_depth=0;
+    struct TryEntry { int start=-1,normal=-1; bool caught=false; Depths opening{}; };
+    TryEntry try_stack[16]={};
+    std::size_t try_depth=0;
+    bool error_tracking=false;
     Depths depths() const {
         return {static_cast<std::uint8_t>(for_depth),static_cast<std::uint8_t>(while_depth),
                 static_cast<std::uint8_t>(do_depth),static_cast<std::uint8_t>(if_depth),
-                static_cast<std::uint8_t>(select_depth)};
+                static_cast<std::uint8_t>(select_depth),static_cast<std::uint8_t>(try_depth)};
     }
     bool at_boundary(Depths opening, char kind) const {
         if(kind=='F')++opening.for_depth;
@@ -162,15 +202,16 @@ struct CompileControl {
         if(kind=='D')++opening.do_depth;
         if(kind=='I')++opening.if_depth;
         if(kind=='S')++opening.select_depth;
+        if(kind=='T')++opening.try_depth;
         return for_depth==opening.for_depth&&while_depth==opening.while_depth&&
-               do_depth==opening.do_depth&&if_depth==opening.if_depth&&select_depth==opening.select_depth;
+               do_depth==opening.do_depth&&if_depth==opening.if_depth&&select_depth==opening.select_depth&&try_depth==opening.try_depth;
     }
 };
 
 bool numeric_slot(const CompiledProgram& program, int slot) {
     return slot >= 0 &&
            static_cast<std::size_t>(slot) < program.symbol_count &&
-           !program.symbols[slot].is_string;
+           program.symbols[slot].type==ValueType::Single;
 }
 
 // Keep FUNCTION-only pattern growth out of the top-level optimizer code.
@@ -286,6 +327,14 @@ void optimize_program(CompiledProgram& program) {
     for(std::size_t i=0;i<program.code_count;++i) {
         const auto& op=program.code[i];
         switch(op.code) {
+        case OpCode::ERROR_MARK:
+            mark(static_cast<int>(i));mark(op.a);mark(static_cast<int>(i+1));break;
+        case OpCode::ERROR_ON:case OpCode::ERROR_RESUME:case OpCode::ERROR_CATCH:
+            mark(static_cast<int>(i));mark(op.a);mark(static_cast<int>(i+1));break;
+        case OpCode::ERROR_TRY:
+            mark(static_cast<int>(i));mark(op.a);mark(op.b);mark(static_cast<int>(i+1));break;
+        case OpCode::ERROR_END_TRY:
+            mark(static_cast<int>(i));mark(static_cast<int>(i+1));break;
         case OpCode::EXIT_LOOP:
             mark(static_cast<int>(i));mark(op.a);mark(static_cast<int>(i+1));break;
         case OpCode::JMP:case OpCode::JZ:case OpCode::GOSUB:
@@ -296,10 +345,10 @@ void optimize_program(CompiledProgram& program) {
             mark(op.a);mark(static_cast<int>(i+1));break;
         case OpCode::COMPLEX_ITER_OR_JZ:case OpCode::COMPLEX_ITER_SUMSQ_JZ:
             mark(op.b&0xfff);break;
-        case OpCode::FOR_CHECK:case OpCode::FOR_LOCAL_CHECK:
+        case OpCode::FOR_CHECK:case OpCode::FOR_LOCAL_CHECK:case OpCode::FOR_TYPED_CHECK:
             mark(op.b);mark(static_cast<int>(i));mark(static_cast<int>(i+1));break;
-        case OpCode::FOR_INIT:case OpCode::FOR_LOCAL_INIT:
-        case OpCode::FOR_INCR:case OpCode::FOR_LOCAL_INCR:
+        case OpCode::FOR_INIT:case OpCode::FOR_LOCAL_INIT:case OpCode::FOR_TYPED_INIT:
+        case OpCode::FOR_INCR:case OpCode::FOR_LOCAL_INCR:case OpCode::FOR_TYPED_INCR:
         case OpCode::CALL_USER:case OpCode::RETURN_USER:
         case OpCode::FUNCTION_FALLTHROUGH:case OpCode::RETSUB:case OpCode::HALT:
             mark(static_cast<int>(i));mark(static_cast<int>(i+1));break;
@@ -1387,9 +1436,20 @@ struct Parser {
     std::int32_t line = 0;
     int scope=-1;
     bool stored_program=false;
+    bool double_context=false, saw_double=false;
     char error[96] = {};
 
-    int resolve_symbol(const char* name) {
+    const CompileControl::Constant* constant(const char* name) const {
+        if(!control)return nullptr;
+        for(std::size_t i=control->constant_count;i>0;--i) {
+            const auto& c=control->constants[i-1];
+            if((c.scope==scope||c.scope==-1)&&!std::strcmp(c.name,name))return &c;
+        }
+        return nullptr;
+    }
+    int resolve_symbol(const char* name, bool declaration=false, bool array=false) {
+        if(constant(name)){set_error("CONST IS READ ONLY");return -1;}
+
         if(out->source_mode==ProgramSourceMode::Structured && out->find_function(name,true)>=0) {
             set_error("FUNCTION / SCALAR NAME COLLISION");return -1;
         }
@@ -1398,11 +1458,30 @@ struct Parser {
             for(std::size_t i=0;i<out->symbol_count;++i)
                 if((fn.global_mask&(std::uint64_t{1}<<i))&&!std::strcmp(name,out->symbols[i].name))
                     return static_cast<int>(i);
+            if(control&&control->explicit_variables&&!declaration) {
+                for(std::size_t i=0;i<fn.local_count;++i)
+                    if(!std::strcmp(fn.locals[i].symbol.name,name))return static_cast<int>(kMaxSymbols+i);
+                set_error("UNDECLARED VARIABLE");return -1;
+            }
             const int local=out->add_local(scope,name);
             if(local<0){set_error("FUNCTION LOCAL LIMIT / OUT OF MEMORY");return -1;}
             return static_cast<int>(kMaxSymbols)+local;
         }
-        return out->find_or_add_symbol(name);
+        if(control&&control->explicit_variables&&!declaration) {
+            for(std::size_t i=0;i<out->symbol_count;++i)
+                if(!std::strcmp(name,out->symbols[i].name)) {
+                    const auto declared=array?control->declared_arrays:control->declared_scalars;
+                    if(declared&(std::uint64_t{1}<<i))return static_cast<int>(i);
+                    break;
+                }
+            set_error("UNDECLARED VARIABLE");return -1;
+        }
+        const int slot=out->find_or_add_symbol(name);
+        if(slot>=0&&declaration&&control) {
+            auto& declared=array?control->declared_arrays:control->declared_scalars;
+            declared|=std::uint64_t{1}<<slot;
+        }
+        return slot;
     }
     const Symbol& symbol(int slot) const {
         return slot>=static_cast<int>(kMaxSymbols)
@@ -1431,6 +1510,7 @@ struct Parser {
         return true;
     }
 
+    bool peek_char(char c) {skip_spaces();return *p==c;}
     bool expect_char(char c) {
         if (match_char(c)) return true;
         set_error("SYNTAX ERROR");
@@ -1462,6 +1542,7 @@ struct Parser {
             ++p;
         }
 
+        if(*p=='#'||*p=='%') {if(n+1<capacity)name[n++]=*p;else overflow=true;++p;}
         name[n] = '\0';
         if(overflow&&out&&out->source_mode==ProgramSourceMode::Structured){set_error("IDENTIFIER TOO LONG");return false;}
         return n != 0;
@@ -1479,6 +1560,30 @@ struct Parser {
         op.a = a;
         op.b = b;
         op.s = s;
+        int typed_slot=a;
+        if(code==OpCode::FOR_INCR&&typed_slot<0&&control&&control->for_depth)
+            typed_slot=control->for_stack[control->for_depth-1].slot;
+        if((code==OpCode::LOAD_NUM||code==OpCode::STORE_NUM||code==OpCode::FOR_INIT||
+            code==OpCode::FOR_CHECK||code==OpCode::FOR_INCR)&&typed_slot>=0) {
+            const auto type=symbol(typed_slot).type;
+            if(type==ValueType::Double||type==ValueType::Integer) {
+                op.code=code==OpCode::LOAD_NUM?OpCode::LOAD_TYPED:code==OpCode::STORE_NUM?OpCode::STORE_TYPED:
+                    code==OpCode::FOR_INIT?OpCode::FOR_TYPED_INIT:code==OpCode::FOR_CHECK?OpCode::FOR_TYPED_CHECK:OpCode::FOR_TYPED_INCR;
+                op.flags=static_cast<std::uint8_t>(type);
+                op.s=typed_slot>=static_cast<int>(kMaxSymbols)?1:0;
+                op.a=op.s?out->functions[scope].locals[typed_slot-kMaxSymbols].slot:typed_slot;
+                if(!out->emit(op)){set_error("PROGRAM TOO COMPLEX");return false;}return true;
+            }
+        }
+        if(code==OpCode::CALLFN&&a==FnId::INPUT) {
+            const auto type=symbol(b).type;
+            if(type==ValueType::Double||type==ValueType::Integer) {
+                op.code=OpCode::INPUT_TYPED;op.flags=static_cast<std::uint8_t>(type);
+                op.s=b>=static_cast<int>(kMaxSymbols)?1:0;
+                op.a=op.s?out->functions[scope].locals[b-kMaxSymbols].slot:b;op.b=0;
+                if(!out->emit(op)){set_error("PROGRAM TOO COMPLEX");return false;}return true;
+            }
+        }
         if(scope>=0) {
         if(code==OpCode::FOR_INCR && a<0 && control->for_depth &&
            control->for_stack[control->for_depth-1].slot>=static_cast<int>(kMaxSymbols))
@@ -1542,8 +1647,36 @@ struct Parser {
         return true;
     }
 
-    ExprType parse_expression() {
-        return parse_or();
+    bool emit_typed_constant(const NumericValue& value) {
+        if(value.type==ValueType::Single)return emit(OpCode::PUSH_NUM,0,0,value.single);
+        const auto index=value.type==ValueType::Double?out->intern_double(value.real):out->intern_integer(value.integer);
+        if(index<0){set_error("NUMBER POOL FULL / OUT OF MEMORY");return false;}
+        Op op;op.code=OpCode::PUSH_TYPED;op.a=index;op.flags=static_cast<std::uint8_t>(value.type);
+        if(value.type==ValueType::Double)saw_double=true;
+        if(!out->emit(op)){set_error("PROGRAM TOO COMPLEX");return false;}return true;
+    }
+    bool emit_numeric(OpCode code,ExprType a,ExprType b=ExprType::Number,bool unary=false) {
+        if(!double_context&&a==ExprType::Number&&(unary||b==ExprType::Number))return emit(code);
+        Op op;op.code=unary?OpCode::NUMERIC_UNARY:OpCode::NUMERIC_BINARY;
+        op.a=static_cast<std::int32_t>(code);op.flags=double_context?1:0;
+        if(!out->emit(op)){set_error("PROGRAM TOO COMPLEX");return false;}return true;
+    }
+    ExprType parse_expression(ValueType context=ValueType::Single) {
+        const bool prior_context=double_context, prior_saw=saw_double;
+        double_context=prior_context||context==ValueType::Double;saw_double=false;
+        const char* start=p;
+        const auto first=out->code_count, singles=out->number_count,
+            doubles=out->double_count, integers=out->integer_count, strings=out->string_used;
+        auto type=parse_or();
+        // Recompile the whole expression when a later Double operand reveals
+        // its context. No earlier multiply/add may have rounded to Single.
+        if(type!=ExprType::Invalid&&saw_double&&!double_context) {
+            p=start;out->code_count=first;out->number_count=singles;
+            out->double_count=doubles;out->integer_count=integers;out->string_used=strings;
+            double_context=true;type=parse_or();
+        }
+        saw_double=prior_saw||saw_double;double_context=prior_context;
+        return type;
     }
 
     ExprType parse_or() {
@@ -1552,11 +1685,11 @@ struct Parser {
 
         while (match_word("OR")) {
             ExprType rhs = parse_xor();
-            if (type != ExprType::Number || rhs != ExprType::Number) {
+            if (!numeric(type) || !numeric(rhs)) {
                 set_error("TYPE MISMATCH");
                 return ExprType::Invalid;
             }
-            if (!emit(OpCode::OR_NUM)) return ExprType::Invalid;
+            if (!emit_numeric(OpCode::OR_NUM,type,rhs)) return ExprType::Invalid;
             type = ExprType::Number;
         }
 
@@ -1569,12 +1702,12 @@ struct Parser {
 
         while (match_word("XOR")) {
             ExprType rhs = parse_and();
-            if (type != ExprType::Number || rhs != ExprType::Number) {
+            if (!numeric(type) || !numeric(rhs)) {
                 set_error("TYPE MISMATCH");
                 return ExprType::Invalid;
             }
-            if (!emit(OpCode::BXOR_NUM)) return ExprType::Invalid;
-            type = ExprType::Number;
+            if (!emit_numeric(OpCode::BXOR_NUM,type,rhs)) return ExprType::Invalid;
+            type = promoted(type,rhs,double_context);
         }
 
         return type;
@@ -1586,11 +1719,11 @@ struct Parser {
 
         while (match_word("AND")) {
             ExprType rhs = parse_relation();
-            if (type != ExprType::Number || rhs != ExprType::Number) {
+            if (!numeric(type) || !numeric(rhs)) {
                 set_error("TYPE MISMATCH");
                 return ExprType::Invalid;
             }
-            if (!emit(OpCode::AND_NUM)) return ExprType::Invalid;
+            if (!emit_numeric(OpCode::AND_NUM,type,rhs)) return ExprType::Invalid;
             type = ExprType::Number;
         }
 
@@ -1627,11 +1760,11 @@ struct Parser {
         ExprType right = parse_shift();
         if (right == ExprType::Invalid) return right;
 
-        if (left == ExprType::Number && right == ExprType::Number) {
+        if (numeric(left) && numeric(right)) {
             op = numeric_compare_opcode(op);
         }
 
-        if (!emit(op)) return ExprType::Invalid;
+        if (!(numeric(left)&&numeric(right)?emit_numeric(op,left,right):emit(op))) return ExprType::Invalid;
         return ExprType::Number;
     }
 
@@ -1645,11 +1778,13 @@ struct Parser {
             const OpCode op = p[0] == '<' ? OpCode::SHL_NUM : OpCode::SHR_NUM;
             p += 2;
             const ExprType rhs = parse_add_sub();
-            if (type != ExprType::Number || rhs != ExprType::Number) {
+            if (!numeric(type) || !numeric(rhs)) {
                 set_error("TYPE MISMATCH");
                 return ExprType::Invalid;
             }
-            if (!emit(op)) return ExprType::Invalid;
+            if (!emit_numeric(op,type,rhs)) return ExprType::Invalid;
+            type=promoted(type,rhs,double_context);
+            if((op==OpCode::DIV_NUM||op==OpCode::POW_NUM)&&type==ExprType::Integer)type=ExprType::Number;
         }
         return type;
     }
@@ -1668,19 +1803,20 @@ struct Parser {
             if (rhs == ExprType::Invalid) return rhs;
 
             if (op == '+') {
-                if (type == ExprType::Number && rhs == ExprType::Number) {
-                    if (!emit(OpCode::ADD_NUM)) return ExprType::Invalid;
-                    type = ExprType::Number;
+                if (numeric(type) && numeric(rhs)) {
+                    if (!emit_numeric(OpCode::ADD_NUM,type,rhs)) return ExprType::Invalid;
+                    type = promoted(type,rhs,double_context);
                 } else {
                     if (!emit(OpCode::ADD)) return ExprType::Invalid;
                     type = ExprType::String;
                 }
             } else {
-                if (type != ExprType::Number || rhs != ExprType::Number) {
+                if (!numeric(type) || !numeric(rhs)) {
                     set_error("TYPE MISMATCH");
                     return ExprType::Invalid;
                 }
-                if (!emit(OpCode::SUB_NUM)) return ExprType::Invalid;
+                if (!emit_numeric(OpCode::SUB_NUM,type,rhs)) return ExprType::Invalid;
+                type=promoted(type,rhs,double_context);
             }
         }
 
@@ -1712,7 +1848,7 @@ struct Parser {
             if (!found) break;
 
             ExprType rhs = parse_pow();
-            if (type != ExprType::Number || rhs != ExprType::Number) {
+            if (!numeric(type) || !numeric(rhs)) {
                 set_error("TYPE MISMATCH");
                 return ExprType::Invalid;
             }
@@ -1721,7 +1857,9 @@ struct Parser {
             else if (op == OpCode::DIV) op = OpCode::DIV_NUM;
             else if (op == OpCode::MOD) op = OpCode::MOD_NUM;
 
-            if (!emit(op)) return ExprType::Invalid;
+            if (!emit_numeric(op,type,rhs)) return ExprType::Invalid;
+            type=promoted(type,rhs,double_context);
+            if((op==OpCode::DIV_NUM||op==OpCode::POW_NUM)&&type==ExprType::Integer)type=ExprType::Number;
         }
 
         return type;
@@ -1737,12 +1875,13 @@ struct Parser {
             ++p;
 
             ExprType rhs = parse_unary();
-            if (type != ExprType::Number || rhs != ExprType::Number) {
+            if (!numeric(type) || !numeric(rhs)) {
                 set_error("TYPE MISMATCH");
                 return ExprType::Invalid;
             }
 
-            if (!emit(OpCode::POW_NUM)) return ExprType::Invalid;
+            if (!emit_numeric(OpCode::POW_NUM,type,rhs)) return ExprType::Invalid;
+            type=promoted(type,rhs,double_context);if(type==ExprType::Integer)type=ExprType::Number;
         }
 
         return type;
@@ -1757,23 +1896,29 @@ struct Parser {
         }
 
         if (*p == '-') {
+            const char* token=p;char* end=nullptr;std::strtod(p,&end);
+            if(end!=p&&*end=='%') {
+                NumericValue value;
+                if(auto error=parse_numeric_literal(token,false,value)){set_error(error);return ExprType::Invalid;}
+                p=token;if(!emit_typed_constant(value))return ExprType::Invalid;return ExprType::Integer;
+            }
             ++p;
             ExprType type = parse_unary();
-            if (type != ExprType::Number) {
+            if (!numeric(type)) {
                 set_error("TYPE MISMATCH");
                 return ExprType::Invalid;
             }
-            if (!emit(OpCode::NEG_NUM)) return ExprType::Invalid;
-            return ExprType::Number;
+            if (!emit_numeric(OpCode::NEG_NUM,type,ExprType::Number,true)) return ExprType::Invalid;
+            return double_context?ExprType::Double:type;
         }
 
         if (match_word("NOT")) {
             ExprType type = parse_unary();
-            if (type != ExprType::Number) {
+            if (!numeric(type)) {
                 set_error("TYPE MISMATCH");
                 return ExprType::Invalid;
             }
-            if (!emit(OpCode::NOT_NUM)) return ExprType::Invalid;
+            if (!emit_numeric(OpCode::NOT_NUM,type,ExprType::Number,true)) return ExprType::Invalid;
             return ExprType::Number;
         }
 
@@ -1781,14 +1926,18 @@ struct Parser {
     }
 
     ExprType parse_function_call(int id, bool parenthesized) {
-        int argc = 0;
+        int argc = 0;ExprType arguments=ExprType::Integer;bool typed=false;
+        const bool parent_context=double_context;
+        const bool parent_saw_double=saw_double;
+        if(id==FnId::CSNG||id==FnId::CINT)double_context=false;
 
         if (parenthesized) {
             if (!match_char(')')) {
                 while (true) {
-                    if (parse_expression() == ExprType::Invalid) {
-                        return ExprType::Invalid;
-                    }
+                    const auto argument=parse_expression(id==FnId::CDBL?ValueType::Double:ValueType::Single);
+                    if(argument==ExprType::Invalid)return argument;
+                    typed=typed||argument==ExprType::Double||argument==ExprType::Integer;
+                    if(numeric(argument))arguments=promoted(arguments,argument);
                     ++argc;
 
                     if (match_char(',')) continue;
@@ -1801,13 +1950,27 @@ struct Parser {
             return ExprType::Invalid;
         }
 
-        if (!emit(OpCode::CALLFN, id, argc)) {
+        double_context=parent_context;
+        // Arguments do not promote an enclosing expression; the return type does.
+        saw_double=parent_saw_double;
+        const bool conversion=id==FnId::CDBL||id==FnId::CSNG||id==FnId::CINT;
+        if(conversion&&argc!=1){set_error("ARGUMENT COUNT");return ExprType::Invalid;}
+        if(typed||double_context||conversion) {
+            Op op;op.code=OpCode::CALL_TYPED;op.a=id;op.b=argc;op.flags=double_context?1:0;
+            if(!out->emit(op)){set_error("PROGRAM TOO COMPLEX");return ExprType::Invalid;}
+        } else if (!emit(OpCode::CALLFN, id, argc)) {
             return ExprType::Invalid;
         }
 
-        return function_returns_string(id)
-            ? ExprType::String
-            : ExprType::Number;
+        if(id==FnId::CDBL){saw_double=true;return ExprType::Double;}
+        if(id==FnId::CSNG)return ExprType::Number;
+        if(id==FnId::CINT||id==FnId::ERR||id==FnId::ERL)return ExprType::Integer;
+        if(function_returns_string(id))return ExprType::String;
+        const bool math=id==FnId::ABS||id==FnId::INT||(id>=FnId::SIN&&id<=FnId::ATAN2&&id!=FnId::RNDI);
+        if(math&&(double_context||arguments==ExprType::Double)){saw_double=true;return ExprType::Double;}
+        if((id==FnId::ABS||id==FnId::INT||id==FnId::MIN||id==FnId::MAX||id==FnId::CLAMP)&&typed&&arguments==ExprType::Integer)
+            return ExprType::Integer;
+        return ExprType::Number;
     }
 
     ExprType parse_primary() {
@@ -1848,37 +2011,12 @@ struct Parser {
             return ExprType::String;
         }
 
-        if (p[0] == '&' && (p[1] == 'H' || p[1] == 'h')) {
-            char* end = nullptr;
-            const long value = std::strtol(p + 2, &end, 16);
-            if (end == p + 2 || value < 0 || value > 0x7fffffffL) {
-                set_error("BAD NUMBER");
-                return ExprType::Invalid;
-            }
-            p = end;
-            if (!emit(OpCode::PUSH_NUM, 0, 0, static_cast<BasicNumber>(value))) {
-                return ExprType::Invalid;
-            }
-            return ExprType::Number;
-        }
-
-        if (std::isdigit(static_cast<unsigned char>(*p)) ||
-            (*p == '.' && std::isdigit(static_cast<unsigned char>(p[1])))) {
-            char* end = nullptr;
-            const BasicNumber value = std::strtof(p, &end);
-
-            if (end == p) {
-                set_error("BAD NUMBER");
-                return ExprType::Invalid;
-            }
-
-            p = end;
-
-            if (!emit(OpCode::PUSH_NUM, 0, 0, value)) {
-                return ExprType::Invalid;
-            }
-
-            return ExprType::Number;
+        if ((p[0]=='&'&&(p[1]=='H'||p[1]=='h'))||std::isdigit(static_cast<unsigned char>(*p))||
+            (*p=='.'&&std::isdigit(static_cast<unsigned char>(p[1])))) {
+            NumericValue value;
+            if(auto error=parse_numeric_literal(p,double_context,value)){set_error(error);return ExprType::Invalid;}
+            if(!emit_typed_constant(value))return ExprType::Invalid;
+            return expression_type(value.type);
         }
 
         char name[kSymbolNameLength] = {};
@@ -1887,23 +2025,49 @@ struct Parser {
             return ExprType::Invalid;
         }
 
+        if(const auto* c=constant(name)) {
+            if(c->string) {
+                if(!emit(OpCode::PUSH_STR,0,0,0,c->text))return ExprType::Invalid;
+                return ExprType::String;
+            }
+            if(!emit_typed_constant(c->number))return ExprType::Invalid;
+            return expression_type(c->number.type);
+        }
+        if(!std::strcmp(name, "EOF")&&peek_char('(')) {
+            if(!expect_char('(')||!numeric(parse_expression())||!expect_char(')')||!emit(OpCode::FILE_EOF))return ExprType::Invalid;
+            return ExprType::Number;
+        }
+        if((!std::strcmp(name, "LBOUND")||!std::strcmp(name, "UBOUND"))&&peek_char('(')) {
+            if(scope>=0){set_error("ARRAYS NOT SUPPORTED IN FUNCTION");return ExprType::Invalid;}
+            if(!expect_char('('))return ExprType::Invalid;
+            char array[kSymbolNameLength]={};
+            if(!parse_identifier(array,sizeof(array))){set_error("EXPECTED ARRAY NAME");return ExprType::Invalid;}
+            const int slot=resolve_symbol(array,false,true);
+            if(slot<0)return ExprType::Invalid;
+            if(match_char(',')) {
+                if(!numeric(parse_expression())){set_error("DIMENSION MUST BE NUMERIC");return ExprType::Invalid;}
+            } else if(!emit(OpCode::PUSH_NUM,0,0,1))return ExprType::Invalid;
+            if(!expect_char(')')||!emit(OpCode::ARRAY_BOUND,slot,!std::strcmp(name, "UBOUND")))return ExprType::Invalid;
+            return ExprType::Number;
+        }
         const int fid = function_id(name);
         skip_spaces();
         if (*p == '(') {
             ++p;
 
-            if (fid >= 0) return parse_function_call(fid,true);
             if(out->function_count) {
                 const int user_id=out->find_function(name);
                 if(user_id>=0)return parse_user_call(user_id);
             }
+            if (fid >= 0) return parse_function_call(fid,true);
             if(scope>=0){set_error("ARRAYS NOT SUPPORTED IN FUNCTION");return ExprType::Invalid;}
 
-            const int slot = resolve_symbol(name);
+            const int slot = resolve_symbol(name,false,true);
             if (slot < 0) {
                 set_error("TOO MANY VARIABLES");
                 return ExprType::Invalid;
             }
+            const bool index_parent_saw=saw_double;
             int dims = 0;
             if (parse_expression() == ExprType::Invalid) return ExprType::Invalid;
             ++dims;
@@ -1915,12 +2079,12 @@ struct Parser {
 
             if (!expect_char(')')) return ExprType::Invalid;
 
+            saw_double=index_parent_saw;
             if (!emit(OpCode::LOAD_ARR, slot, dims)) {
                 return ExprType::Invalid;
             }
-            return symbol(slot).is_string
-                ? ExprType::String
-                : ExprType::Number;
+            if(symbol(slot).type==ValueType::Double)saw_double=true;
+            return expression_type(symbol(slot).type);
         }
 
         // Names such as MAX, MIN, ABS, etc. are valid BASIC
@@ -1930,7 +2094,8 @@ struct Parser {
             return parse_function_call(fid, false);
         }
 
-        const int slot = resolve_symbol(name);
+        skip_spaces();
+        const int slot = resolve_symbol(name,false,*p=='(');
         if (slot < 0) {
             set_error("TOO MANY VARIABLES");
             return ExprType::Invalid;
@@ -1941,19 +2106,22 @@ struct Parser {
             return ExprType::Invalid;
         }
 
-        return is_string ? ExprType::String : ExprType::Number;
+        if(symbol(slot).type==ValueType::Double)saw_double=true;
+        return expression_type(symbol(slot).type);
     }
 
     ExprType parse_user_call(int id) {
+        const bool parent_saw=saw_double;
         const auto& fn=out->functions[id];
         std::size_t argc=0;
         if(!match_char(')')) {
             do {
-                const auto type=parse_expression();
+                if(argc>=fn.parameter_count){set_error("FUNCTION ARGUMENT COUNT");return ExprType::Invalid;}
+                const auto type=parse_expression(fn.locals[argc].symbol.type);
                 if(type==ExprType::Invalid)return type;
                 if(argc>=fn.parameter_count){set_error("FUNCTION ARGUMENT COUNT");return ExprType::Invalid;}
                 const bool string=fn.locals[argc].symbol.is_string;
-                if(type!=(string?ExprType::String:ExprType::Number)) {
+                if(!compatible(type,string?ExprType::String:ExprType::Number)) {
                     set_error("FUNCTION ARGUMENT TYPE MISMATCH");return ExprType::Invalid;
                 }
                 ++argc;
@@ -1962,7 +2130,21 @@ struct Parser {
         }
         if(argc!=fn.parameter_count){set_error("FUNCTION ARGUMENT COUNT");return ExprType::Invalid;}
         if(!emit(OpCode::CALL_USER,id,static_cast<int>(argc)))return ExprType::Invalid;
-        return fn.returns_string?ExprType::String:ExprType::Number;
+        saw_double=parent_saw;
+        if(fn.return_type()==ValueType::Double)saw_double=true;
+        return expression_type(fn.return_type());
+    }
+    bool compile_local() {
+        if(scope<0){set_error("LOCAL OUTSIDE FUNCTION");return false;}
+        auto& fn=out->functions[scope];
+        if(fn.body_started){set_error("LOCAL AFTER STATEMENT");return false;}
+        do {
+            char name[kSymbolNameLength]={};
+            if(!parse_identifier(name,sizeof(name))){set_error("EXPECTED LOCAL VARIABLE");return false;}
+            const auto slot=resolve_symbol(name,true);
+            if(slot<static_cast<int>(kMaxSymbols)){set_error("GLOBAL / LOCAL NAME COLLISION");return false;}
+        } while(match_char(','));
+        return true;
     }
     bool compile_global() {
         if(scope<0){set_error("GLOBAL OUTSIDE FUNCTION");return false;}
@@ -1974,7 +2156,12 @@ struct Parser {
             if(out->find_function(name,true)>=0){set_error("FUNCTION / SCALAR NAME COLLISION");return false;}
             for(std::size_t i=0;i<fn.local_count;++i)
                 if(!std::strcmp(fn.locals[i].symbol.name,name)){set_error("GLOBAL / LOCAL NAME COLLISION");return false;}
-            const int slot=out->find_or_add_symbol(name);
+            int slot=-1;
+            if(control->explicit_variables) {
+                for(std::size_t i=0;i<out->symbol_count;++i)
+                    if(!std::strcmp(out->symbols[i].name,name)&&(control->declared_scalars&(std::uint64_t{1}<<i)))slot=static_cast<int>(i);
+                if(slot<0){set_error("UNDECLARED GLOBAL VARIABLE");return false;}
+            } else slot=out->find_or_add_symbol(name);
             if(slot<0){set_error("TOO MANY VARIABLES");return false;}
             fn.global_mask|=std::uint64_t{1}<<slot;
         } while(match_char(','));
@@ -1983,13 +2170,38 @@ struct Parser {
     bool compile_function_return() {
         if(scope<0){set_error("RETURN OUTSIDE FUNCTION");return false;}
         skip_spaces();if(!*p||*p==':'){set_error("FUNCTION RETURN EXPRESSION REQUIRED");return false;}
-        const auto type=parse_expression();
+        const auto type=parse_expression(out->functions[scope].return_type());
         const auto wanted=out->functions[scope].returns_string?ExprType::String:ExprType::Number;
-        if(type!=wanted){set_error("FUNCTION RETURN TYPE MISMATCH");return false;}
+        if(!compatible(type,wanted)){set_error("FUNCTION RETURN TYPE MISMATCH");return false;}
         out->functions[scope].has_return=true;return emit(OpCode::RETURN_USER);
     }
     bool compile_print() {
         skip_spaces();
+        if(match_char('#')) {
+            if(!numeric(parse_expression())||!expect_char(','))return false;
+            int count=0;
+            do {
+                if(++count>8){set_error("FILE FIELD LIMIT");return false;}
+                if(parse_expression()==ExprType::Invalid||!emit(OpCode::SNAPSHOT_STR))return false;
+            } while(match_char(','));
+            return emit(OpCode::FILE_PRINT,count);
+        }
+        if(match_word("USING")) {
+            if(parse_expression()!=ExprType::String){set_error("FORMAT MUST BE STRING");return false;}
+            if(!emit(OpCode::SNAPSHOT_STR)||!expect_char(';'))return false;
+            bool trailing=false;
+            do {
+                if(!emit(OpCode::DUP))return false;
+                if(!numeric(parse_expression())){set_error("FORMAT VALUE MUST BE NUMERIC");return false;}
+                if(!emit(OpCode::PRINT_FORMAT))return false;
+                skip_spaces();trailing=false;
+                if(*p!=';'&&*p!=',')break;
+                const bool comma=*p++==',';skip_spaces();
+                if(statement_end()){trailing=!comma;break;}
+                if(comma&&!emit(OpCode::PRINT_SPC))return false;
+            } while(true);
+            return emit(OpCode::DROP)&&(trailing||emit(OpCode::PRINT_NL));
+        }
 
         if (*p == '\0' || *p == ':') {
             return emit(OpCode::PRINT_NL);
@@ -2032,6 +2244,9 @@ struct Parser {
 
     ExprType parse_literal(DataItem& item) {
         skip_spaces();
+        if(*p!='"'&&*p!='+'&&*p!='-'&&*p!='.'&&*p!='&'&&(*p<'0'||*p>'9')) {
+            set_error("EXPECTED LITERAL");return ExprType::Invalid;
+        }
         if(*p=='"') {
             const char* start=++p;
             while(*p&&*p!='"')++p;
@@ -2041,23 +2256,28 @@ struct Parser {
             if(offset==0xffffu){set_error("STRING POOL FULL");return ExprType::Invalid;}
             item.reference=DataItem::kStringTag|offset;return ExprType::String;
         }
-        bool negative=false;
-        if(*p=='+'||*p=='-'){negative=*p=='-';++p;skip_spaces();}
-        BasicNumber value=0;
-        char* end=nullptr;
-        if(p[0]=='&'&&(p[1]=='H'||p[1]=='h')) {
-            const long number=std::strtol(p+2,&end,16);
-            if(end==p+2||number<0||number>0x7fffffffL){set_error("BAD NUMBER");return ExprType::Invalid;}
-            value=static_cast<BasicNumber>(number);
-        } else if(std::isdigit(static_cast<unsigned char>(*p))||
-                  (*p=='.'&&std::isdigit(static_cast<unsigned char>(p[1])))) {
-            value=std::strtof(p,&end);
-        } else {set_error("EXPECTED LITERAL");return ExprType::Invalid;}
-        p=end;
-        if(negative)value=-value;
-        const auto index=out->intern_number(value);
-        if(index<0){set_error("NUMBER POOL FULL");return ExprType::Invalid;}
-        item.reference=static_cast<std::uint16_t>(index);return ExprType::Number;
+        NumericValue value;
+        const char* sign=p;
+        if(*p=='+'||*p=='-') {
+            const bool negative=*p++=='-';skip_spaces();
+            // Preserve DATA - &H... and signed whitespace without using float.
+            if(sign+1!=p||(*p=='&')) {
+                if(auto error=parse_numeric_literal(p,false,value)){set_error(error);return ExprType::Invalid;}
+                if(negative) {
+                    NumericValue neg;
+                    if(auto error=evaluate_typed_unary(OpCode::NEG_NUM,value,false,neg)){set_error(error);return ExprType::Invalid;}
+                    value=neg;
+                }
+            } else {
+                p=sign;if(auto error=parse_numeric_literal(p,false,value)){set_error(error);return ExprType::Invalid;}
+            }
+        } else if(auto error=parse_numeric_literal(p,false,value)){set_error(error);return ExprType::Invalid;}
+        const auto index=value.type==ValueType::Double?out->intern_double(value.real):
+            value.type==ValueType::Integer?out->intern_integer(value.integer):out->intern_number(value.single);
+        if(index<0){set_error("NUMBER POOL FULL / OUT OF MEMORY");return ExprType::Invalid;}
+        item.reference=static_cast<std::uint16_t>(index)|
+            (value.type==ValueType::Double?DataItem::kDoubleTag:value.type==ValueType::Integer?DataItem::kIntegerTag:0);
+        return expression_type(value.type);
     }
     bool data_statement_allowed() {
         if(stored_program)return true;
@@ -2084,13 +2304,14 @@ struct Parser {
         do {
             char name[kSymbolNameLength]={};
             if(!parse_identifier(name,sizeof(name))){set_error("EXPECTED READ VARIABLE");return false;}
-            const int slot=resolve_symbol(name);
+            skip_spaces();
+            const int slot=resolve_symbol(name,false,*p=='(');
             if(slot<0){set_error("TOO MANY VARIABLES");return false;}
             int dims=0;
             if(match_char('(')) {
                 if(scope>=0){set_error("ARRAYS NOT SUPPORTED IN FUNCTION");return false;}
                 do {
-                    if(++dims>2||parse_expression()!=ExprType::Number){set_error("BAD ARRAY INDEX");return false;}
+                    if(++dims>2||!numeric(parse_expression())){set_error("BAD ARRAY INDEX");return false;}
                 } while(match_char(','));
                 if(!expect_char(')'))return false;
             }
@@ -2113,7 +2334,8 @@ struct Parser {
             return false;
         }
 
-        const int slot = resolve_symbol(name);
+        skip_spaces();
+        const int slot = resolve_symbol(name,false,*p=='(');
         if (slot < 0) {
             set_error("TOO MANY VARIABLES");
             return false;
@@ -2142,7 +2364,7 @@ struct Parser {
             return false;
         }
 
-        const ExprType rhs = parse_expression();
+        const ExprType rhs = parse_expression(symbol(slot).type);
         if (rhs == ExprType::Invalid) return false;
 
         if (dims != 0) {
@@ -2150,7 +2372,7 @@ struct Parser {
                 symbol(slot).is_string
                     ? ExprType::String
                     : ExprType::Number;
-            if (rhs != wanted) {
+            if (!compatible(rhs,wanted)) {
                 set_error("TYPE MISMATCH");
                 return false;
             }
@@ -2160,7 +2382,7 @@ struct Parser {
         const ExprType wanted =
             symbol(slot).is_string ? ExprType::String : ExprType::Number;
 
-        if (rhs != wanted) {
+        if (!compatible(rhs,wanted)) {
             set_error("TYPE MISMATCH");
             return false;
         }
@@ -2173,6 +2395,8 @@ struct Parser {
 
     bool compile_input() {
         skip_spaces();
+        if(match_char('#'))return compile_file_input(false);
+
 
         if (*p == '"') {
             if (parse_expression() != ExprType::String) return false;
@@ -2212,8 +2436,7 @@ struct Parser {
         return emit(OpCode::CALLFN, FnId::INPUT, slot);
     }
 
-    bool compile_dim() {
-        if(scope>=0){set_error("ARRAYS NOT SUPPORTED IN FUNCTION");return false;}
+    bool compile_dim(bool redim=false) {
         while (true) {
             char name[kSymbolNameLength] = {};
             if (!parse_identifier(name, sizeof(name))) {
@@ -2221,22 +2444,30 @@ struct Parser {
                 return false;
             }
 
-            const int slot = resolve_symbol(name);
+            skip_spaces();
+            const bool array=*p=='(';
+            if(scope>=0&&array){set_error("ARRAYS NOT SUPPORTED IN FUNCTION");return false;}
+            if(redim&&!array){set_error("EXPECTED ARRAY DIMENSIONS");return false;}
+            const int slot = resolve_symbol(name,true,array);
             if (slot < 0) {
                 set_error("TOO MANY VARIABLES");
                 return false;
             }
+            if(!array) {
+                if(!match_char(','))break;
+                continue;
+            }
             if (!expect_char('(')) return false;
 
             int dims = 0;
-            if (parse_expression() != ExprType::Number) {
+            if (!numeric(parse_expression())) {
                 set_error("DIM SIZE MUST BE NUMERIC");
                 return false;
             }
             ++dims;
 
             if (match_char(',')) {
-                if (parse_expression() != ExprType::Number) {
+                if (!numeric(parse_expression())) {
                     set_error("DIM SIZE MUST BE NUMERIC");
                     return false;
                 }
@@ -2245,7 +2476,7 @@ struct Parser {
 
             if (!expect_char(')')) return false;
 
-            if (!emit(OpCode::DIM_ARR, slot, dims)) return false;
+            if (!emit(redim?OpCode::REDIM_ARR:OpCode::DIM_ARR, slot, dims)) return false;
 
             if (!match_char(',')) break;
         }
@@ -2393,7 +2624,7 @@ struct Parser {
     }
 
     bool compile_if() {
-        if (parse_expression() != ExprType::Number) {
+        if (!numeric(parse_expression())) {
             set_error("IF CONDITION MUST BE NUMERIC");
             return false;
         }
@@ -2438,8 +2669,14 @@ struct Parser {
     }
 
     bool compile_on_branch() {
+        if(match_word("ERROR")) {
+            if(out->source_mode!=ProgramSourceMode::ClassicNumbered||!stored_program){set_error("ON ERROR REQUIRES CLASSIC PROGRAM");return false;}
+            std::int32_t target=0;
+            if(!match_word("GOTO")||!parse_line_target(target)){set_error("BAD ON ERROR TARGET");return false;}
+            return target==0?emit(OpCode::ERROR_ON,-1):emit_line_jump(OpCode::ERROR_ON,target);
+        }
         if(out->source_mode==ProgramSourceMode::Structured){set_error("LINE BRANCH NOT ALLOWED IN STRUCTURED");return false;}
-        if (parse_expression() != ExprType::Number) {
+        if (!numeric(parse_expression())) {
             set_error("ON SELECTOR MUST BE NUMERIC");
             return false;
         }
@@ -2503,7 +2740,7 @@ struct Parser {
 
         if (!expect_char('=')) return false;
 
-        if (parse_expression() != ExprType::Number) return false;
+        if (!numeric(parse_expression(symbol(slot).type))) return false;
         if (!emit(OpCode::STORE_NUM, slot)) return false;
 
         if (!match_word("TO")) {
@@ -2511,10 +2748,10 @@ struct Parser {
             return false;
         }
 
-        if (parse_expression() != ExprType::Number) return false;
+        if (!numeric(parse_expression(symbol(slot).type))) return false;
 
         if (match_word("STEP")) {
-            if (parse_expression() != ExprType::Number) return false;
+            if (!numeric(parse_expression(symbol(slot).type))) return false;
         } else {
             if (!emit(OpCode::PUSH_NUM, 0, 0, 1.0)) return false;
         }
@@ -2582,7 +2819,7 @@ struct Parser {
 
         const std::size_t start_pc = out->code_count;
 
-        if (parse_expression() != ExprType::Number) return false;
+        if (!numeric(parse_expression())) return false;
 
         const std::size_t jz_pc = out->code_count;
         if (!emit(OpCode::JZ, -1)) return false;
@@ -2622,7 +2859,7 @@ struct Parser {
         if(!control||control->do_depth>=16){set_error("DO NESTING TOO DEEP");return false;}
         CompileControl::DoEntry entry{out->code_count,-1,-1,control->depths()};
         if(match_word("WHILE")) {
-            if(parse_expression()!=ExprType::Number)return false;
+            if(!numeric(parse_expression()))return false;
             entry.exit=static_cast<int>(out->code_count);
             if(!emit(OpCode::JZ,-1))return false;
         }
@@ -2636,7 +2873,7 @@ struct Parser {
         }
         --control->do_depth;
         if(match_word("UNTIL")) {
-            if(parse_expression()!=ExprType::Number ||
+            if(!numeric(parse_expression()) ||
                !emit(OpCode::JZ,static_cast<int>(entry.start)))return false;
         } else if(!emit(OpCode::JMP,static_cast<int>(entry.start)))return false;
         if(entry.exit>=0)out->code[entry.exit].a=static_cast<int>(out->code_count);
@@ -2691,7 +2928,7 @@ struct Parser {
         out->code[block.pending].a=static_cast<int>(out->code_count);
         block.pending=-1;
         if(elseif_branch) {
-            if(parse_expression()!=ExprType::Number||!match_word("THEN")){set_error("EXPECTED THEN");return false;}
+            if(!numeric(parse_expression())||!match_word("THEN")){set_error("EXPECTED THEN");return false;}
             skip_spaces();if(*p){set_error("BLOCK ELSEIF REQUIRES EOL");return false;}
             block.pending=static_cast<int>(out->code_count);return emit(OpCode::JZ,-1);
         }
@@ -2714,8 +2951,9 @@ struct Parser {
         return true;
     }
     bool push_literal(DataItem item,ExprType type) {
-        return type==ExprType::String?emit(OpCode::PUSH_STR,0,0,0,item.index()):
-            emit(OpCode::PUSH_NUM,0,0,out->number_pool[item.index()]);
+        if(type==ExprType::String)return emit(OpCode::PUSH_STR,0,0,0,item.index());
+        return emit_typed_constant(item.type()==2?NumericValue::db(out->double_pool[item.index()]):
+            item.type()==3?NumericValue::in(out->integer_pool[item.index()]):NumericValue::sn(out->number_pool[item.index()]));
     }
     bool compile_case() {
         if(!control->select_depth){set_error("CASE WITHOUT SELECT");return false;}
@@ -2741,19 +2979,19 @@ struct Parser {
             DataItem low,high;
             const auto type=parse_literal(low);
             if(type==ExprType::Invalid)return false;
-            if(type!=block.type){set_error("CASE TYPE MISMATCH");return false;}
+            if(!compatible(type,block.type)){set_error("CASE TYPE MISMATCH");return false;}
             const bool range=match_word("TO");
             if(range) {
-                if(type!=ExprType::Number){set_error("STRING CASE RANGE NOT ALLOWED");return false;}
-                if(parse_literal(high)!=ExprType::Number){set_error("CASE TYPE MISMATCH");return false;}
+                if(!numeric(type)){set_error("STRING CASE RANGE NOT ALLOWED");return false;}
+                if(!numeric(parse_literal(high))){set_error("CASE TYPE MISMATCH");return false;}
             }
             if(!emit(OpCode::DUP)||!push_literal(low,type)||
-               !emit(range?OpCode::CGE_NUM:type==ExprType::Number?OpCode::CEQ_NUM:OpCode::CEQ))return false;
+               !(numeric(type)?emit_numeric(range?OpCode::CGE_NUM:OpCode::CEQ_NUM,block.type,type):emit(OpCode::CEQ)))return false;
             const int low_fail=static_cast<int>(out->code_count);
             if(!emit(OpCode::JZ,-1))return false;
             int high_fail=-1;
             if(range) {
-                if(!emit(OpCode::DUP)||!push_literal(high,type)||!emit(OpCode::CLE_NUM))return false;
+                if(!emit(OpCode::DUP)||!push_literal(high,type)||!emit_numeric(OpCode::CLE_NUM,block.type,type))return false;
                 high_fail=static_cast<int>(out->code_count);
                 if(!emit(OpCode::JZ,-1))return false;
             }
@@ -2795,7 +3033,141 @@ struct Parser {
         return true;
     }
 
+    bool compile_file_input(bool line_input) {
+        if(!numeric(parse_expression())||!expect_char(','))return false;
+        bool first=true;unsigned count=0;
+        do {
+            if(++count>8){set_error("FILE FIELD LIMIT");return false;}
+            char name[kSymbolNameLength]={};
+            if(!parse_identifier(name,sizeof(name))){set_error("EXPECTED INPUT VARIABLE");return false;}
+            const int slot=resolve_symbol(name);
+            if(slot<0)return false;
+            const auto type=symbol(slot).type;
+            if(line_input&&type!=ValueType::String){set_error("LINE INPUT REQUIRES STRING");return false;}
+            skip_spaces();const bool last=*p!=',';
+            Op op;op.code=line_input?OpCode::FILE_LINE_INPUT:OpCode::FILE_INPUT;
+            op.a=static_cast<int>(type);op.flags=(first?1:0)|(last?2:0);
+            if(!out->emit(op)){set_error("PROGRAM TOO COMPLEX");return false;}
+            if(!emit(type==ValueType::String?OpCode::STORE_STR:OpCode::STORE_NUM,slot))return false;
+            first=false;
+            if(line_input)break;
+        } while(match_char(','));
+        return emit(OpCode::DROP);
+    }
+    bool compile_open() {
+        if(parse_expression()!=ExprType::String){set_error("FILENAME MUST BE STRING");return false;}
+        if(!match_word("FOR")){set_error("EXPECTED FOR");return false;}
+        int mode=match_word("INPUT")?1:match_word("OUTPUT")?2:match_word("APPEND")?3:0;
+        if(!mode){set_error("BAD FILE MODE");return false;}
+        if(!match_word("AS")||!expect_char('#')||!numeric(parse_expression())){set_error("EXPECTED AS #NUMBER");return false;}
+        return emit(OpCode::FILE_OPEN,mode);
+    }
+    bool compile_close() {
+        if(statement_end())return emit(OpCode::FILE_CLOSE);
+        if(!expect_char('#')||!numeric(parse_expression()))return false;
+        return emit(OpCode::FILE_CLOSE,1);
+    }
+
+    bool compile_const() {
+        if(!stored_program){set_error("CONST REQUIRES STORED PROGRAM");return false;}
+        char name[kSymbolNameLength]={};
+        if(!parse_identifier(name,sizeof(name))||!expect_char('='))return false;
+        if(constant(name)){set_error("DUPLICATE CONST");return false;}
+        if(out->find_function(name,true)>=0){set_error("FUNCTION / CONST NAME COLLISION");return false;}
+        for(std::size_t i=0;i<out->symbol_count;++i)
+            if(!std::strcmp(out->symbols[i].name,name)){set_error("CONST / VARIABLE NAME COLLISION");return false;}
+        if(scope>=0)for(std::size_t i=0;i<out->functions[scope].local_count;++i)
+            if(!std::strcmp(out->functions[scope].locals[i].symbol.name,name)){set_error("CONST / LOCAL NAME COLLISION");return false;}
+        const auto first=out->code_count;
+        const auto type=type_from_name(name);
+        const auto expression=parse_expression(type);
+        if(expression==ExprType::Invalid)return false;
+        if((expression==ExprType::String)!=(type==ValueType::String)){set_error("CONST TYPE MISMATCH");return false;}
+        struct Item {NumericValue number{};std::uint16_t text=0;bool string=false;};
+        Item stack[32];std::size_t depth=0;
+        for(std::size_t i=first;i<out->code_count;++i) {
+            const auto& op=out->code[i];Item result;
+            const char* error=nullptr;
+            if(op.code==OpCode::PUSH_NUM)result.number=NumericValue::sn(out->number_pool[op.a]);
+            else if(op.code==OpCode::PUSH_TYPED)result.number=op.flags==1?NumericValue::db(out->double_pool[op.a]):NumericValue::in(out->integer_pool[op.a]);
+            else if(op.code==OpCode::PUSH_STR){result.string=true;result.text=op.s;}
+            else if(op.code==OpCode::NEG_NUM||op.code==OpCode::NOT_NUM||op.code==OpCode::NUMERIC_UNARY) {
+                if(!depth||stack[depth-1].string){set_error("CONST TYPE MISMATCH");return false;}
+                const auto value=stack[--depth];
+                error=evaluate_typed_unary(op.code==OpCode::NUMERIC_UNARY?static_cast<OpCode>(op.a):op.code,value.number,op.flags!=0,result.number);
+            } else if(numeric_binary_opcode(op.code)||op.code==OpCode::NUMERIC_BINARY||op.code==OpCode::ADD) {
+                if(depth<2){set_error("BAD CONST EXPRESSION");return false;}
+                const auto rhs=stack[--depth],lhs=stack[--depth];
+                if(op.code==OpCode::ADD&&lhs.string&&rhs.string) {
+                    char text[128];
+                    const auto lhs_length=std::strlen(out->string_pool+lhs.text);
+                    const auto rhs_length=std::strlen(out->string_pool+rhs.text);
+                    if(lhs_length>=sizeof(text)||rhs_length>=sizeof(text)-lhs_length){set_error("CONST STRING TOO LONG");return false;}
+                    std::memcpy(text,out->string_pool+lhs.text,lhs_length);
+                    std::memcpy(text+lhs_length,out->string_pool+rhs.text,rhs_length+1);
+                    result.string=true;result.text=out->intern_string(text);
+                    if(result.text==0xffffu){set_error("STRING POOL FULL");return false;}
+                } else {
+                    if(lhs.string||rhs.string){set_error("CONST TYPE MISMATCH");return false;}
+                    error=evaluate_typed_binary(op.code==OpCode::NUMERIC_BINARY?static_cast<OpCode>(op.a):op.code,lhs.number,rhs.number,op.flags!=0,result.number);
+                }
+            } else if(op.code==OpCode::CALLFN||op.code==OpCode::CALL_TYPED) {
+                if(!typed_math_function(op.a)&&op.a!=FnId::CDBL&&op.a!=FnId::CSNG&&op.a!=FnId::CINT){set_error("CONST REQUIRES CONSTANT EXPRESSION");return false;}
+                if(op.b<0||op.b>8||depth<std::size_t(op.b)){set_error("BAD CONST EXPRESSION");return false;}
+                NumericValue args[8];
+                for(int j=op.b-1;j>=0;--j){auto value=stack[--depth];if(value.string){set_error("CONST TYPE MISMATCH");return false;}args[j]=value.number;}
+                if(op.a==FnId::CDBL||op.a==FnId::CSNG||op.a==FnId::CINT) {
+                    if(op.b!=1){set_error("ARGUMENT COUNT");return false;}
+                    error=convert_numeric(args[0],op.a==FnId::CDBL?ValueType::Double:op.a==FnId::CINT?ValueType::Integer:ValueType::Single,result.number);
+                } else error=evaluate_typed_math(op.a,args,op.b,op.flags!=0,result.number);
+            } else {set_error("CONST REQUIRES CONSTANT EXPRESSION");return false;}
+            if(error){set_error(error);return false;}
+            if(depth>=32){set_error("CONST EXPRESSION TOO COMPLEX");return false;}
+            stack[depth++]=result;
+        }
+        if(depth!=1){set_error("BAD CONST EXPRESSION");return false;}
+        CompileControl::Constant c;std::strcpy(c.name,name);c.scope=scope;c.string=stack[0].string;c.text=stack[0].text;
+        if(!c.string)if(auto error=convert_numeric(stack[0].number,type,c.number)){set_error(error);return false;}
+        if(control->constant_count==kMaxSymbols){set_error("TOO MANY CONSTANTS");return false;}
+        void* memory=std::realloc(control->constants,(control->constant_count+1)*sizeof(c));
+        if(!memory){set_error("OUT OF MEMORY");return false;}
+        control->constants=static_cast<CompileControl::Constant*>(memory);
+        control->constants[control->constant_count++]=c;out->code_count=first;
+        return true;
+    }
+
+    bool compile_try_boundary(int kind) {
+        if(!statement_end()){set_error("BAD TRY SYNTAX");return false;}
+        if(kind==0) {
+            if(control->try_depth==16){set_error("TRY NESTING TOO DEEP");return false;}
+            CompileControl::TryEntry entry;entry.start=static_cast<int>(out->code_count);entry.opening=control->depths();
+            if(!emit(OpCode::ERROR_TRY,-1,-1))return false;
+            control->try_stack[control->try_depth++]=entry;return true;
+        }
+        if(!control->try_depth){set_error("TRY BOUNDARY WITHOUT TRY");return false;}
+        auto& entry=control->try_stack[control->try_depth-1];
+        if(!control->at_boundary(entry.opening,'T')){set_error("CROSSED CONTROL BLOCK");return false;}
+        if(kind==1) {
+            if(entry.caught){set_error("DUPLICATE CATCH");return false;}
+            entry.caught=true;entry.normal=static_cast<int>(out->code_count);
+            if(!emit(OpCode::ERROR_CATCH,-1))return false;
+            out->code[entry.start].a=static_cast<int>(out->code_count);return true;
+        }
+        if(!entry.caught){set_error("TRY WITHOUT CATCH");return false;}
+        out->code[entry.start].b=static_cast<int>(out->code_count);
+        out->code[entry.normal].a=static_cast<int>(out->code_count);
+        --control->try_depth;return emit(OpCode::ERROR_END_TRY);
+    }
     bool compile_statement() {
+        // Only programs using Classic error traps pay for statement boundaries.
+        // Nested IF THEN statements get independent retry/next locations.
+        const auto mark=out->code_count;
+        if(control->error_tracking&&!emit(OpCode::ERROR_MARK,-1))return false;
+        if(!compile_statement_body())return false;
+        if(control->error_tracking)out->code[mark].a=static_cast<int>(out->code_count);
+        return true;
+    }
+    bool compile_statement_body() {
         skip_spaces();
 
         if (*p == '\0') return true;
@@ -2813,7 +3185,15 @@ struct Parser {
             return true;
         }
 
+        if(initial=='O'&&match_word("OPTION")) {
+            if(!stored_program||scope>=0||control->statement_seen){set_error("OPTION EXPLICIT MUST BE FIRST");return false;}
+            if(!match_word("EXPLICIT")){set_error("EXPECTED EXPLICIT");return false;}
+            control->explicit_variables=true;return true;
+        }
+        control->statement_seen=true;
+        if(initial=='C'&&match_word("CONST"))return compile_const();
         if(out->source_mode==ProgramSourceMode::Structured && match_word("GLOBAL"))return compile_global();
+        if(out->source_mode==ProgramSourceMode::Structured && match_word("LOCAL"))return compile_local();
         if(scope>=0)out->functions[scope].body_started=true;
         if(upper(*p)=='F'&&peek_word("FUNCTION")) {set_error("FUNCTION REQUIRES STRUCTURED MODE");return false;}
         if(out->source_mode==ProgramSourceMode::Structured) {
@@ -2823,6 +3203,9 @@ struct Parser {
                 const bool close=match_word("END")&&match_word("SELECT");p=boundary;
                 if(!close){set_error("EXPECTED CASE");return false;}
             }
+            if(initial=='T'&&match_word("TRY"))return compile_try_boundary(0);
+            if(initial=='C'&&match_word("CATCH"))return compile_try_boundary(1);
+            if(initial=='F'&&match_word("FINALLY")){set_error("FINALLY NOT SUPPORTED");return false;}
             if(initial=='S'&&match_word("SELECT"))return compile_select();
             if(initial=='C'&&match_word("CASE"))return compile_case();
             if(match_word("ELSEIF"))return block_if_boundary(true,false);
@@ -2832,6 +3215,18 @@ struct Parser {
             p=saved;
             if(match_word("END")&&match_word("SELECT"))return end_select();
             p=saved;
+            if(match_word("END")&&match_word("TRY"))return compile_try_boundary(2);
+            p=saved;
+        }
+        if(initial=='O'&&match_word("OPEN"))return compile_open();
+        if(initial=='C'&&match_word("CLOSE"))return compile_close();
+        if(initial=='L') {
+            const char* line_start=p;
+            if(match_word("LINE")&&match_word("INPUT")) {
+                if(!expect_char('#'))return false;
+                return compile_file_input(true);
+            }
+            p=line_start;
         }
         if (initial == 'P' && match_word("PRINT")) return compile_print();
         if (initial == 'I' && match_word("INPUT")) return compile_input();
@@ -2844,6 +3239,17 @@ struct Parser {
         if (initial == 'D' && match_word("DO")) return compile_do();
         if (initial == 'L' && match_word("LOOP")) return compile_loop();
         if (initial == 'E' && out->source_mode==ProgramSourceMode::Structured&&match_word("EXIT")) return compile_exit();
+        if (initial == 'R' && match_word("REDIM")) return compile_dim(true);
+        if (initial == 'E' && match_word("ERASE")) {
+            if(scope>=0){set_error("ARRAYS NOT SUPPORTED IN FUNCTION");return false;}
+            do {
+                char name[kSymbolNameLength]={};
+                if(!parse_identifier(name,sizeof(name))){set_error("EXPECTED ARRAY NAME");return false;}
+                const int slot=resolve_symbol(name,false,true);
+                if(slot<0||!emit(OpCode::ERASE_ARR,slot))return false;
+            } while(match_char(','));
+            return true;
+        }
         if (initial == 'D' && match_word("DIM")) return compile_dim();
         if (initial == 'D' && match_word("DATA")) return compile_data();
         if (initial == 'R' && match_word("READ")) return compile_read();
@@ -2873,6 +3279,18 @@ struct Parser {
             return emit(OpCode::RETSUB);
         }
 
+        if(initial=='R'&&match_word("RESUME")) {
+            if(out->source_mode!=ProgramSourceMode::ClassicNumbered||!stored_program){set_error("RESUME REQUIRES CLASSIC PROGRAM");return false;}
+            if(match_word("NEXT"))return emit(OpCode::ERROR_RESUME,-1,0,0,1);
+            if(statement_end())return emit(OpCode::ERROR_RESUME,-1);
+            std::int32_t target=0;if(!parse_line_target(target)||target<=0){set_error("BAD RESUME TARGET");return false;}
+            return emit_line_jump(OpCode::ERROR_RESUME,target);
+        }
+        if(initial=='S'&&match_word("SCREENMODE")) {
+            if(match_word("LEGACY"))return emit(OpCode::SCREENMODE,0);
+            if(match_word("TEXT16"))return emit(OpCode::SCREENMODE,1);
+            set_error("EXPECTED LEGACY OR TEXT16");return false;
+        }
         if (initial == 'S' && match_word("SCREEN")) return compile_call_statement(FnId::SCREEN);
         if (initial == 'C' && match_word("CLS")) return compile_call_statement(FnId::GCLS);
         if (initial == 'C' && match_word("COLORHSV")) return compile_call_statement(FnId::GCOLORHSV);
@@ -2998,6 +3416,18 @@ CompileResult BasicCompiler::compile_source(
         return failure(0,"OUT OF MEMORY");
 
     CompileControl control;
+    if(!structured&&source) {
+        for(std::size_t i=0;i<count&&!control.error_tracking;++i) {
+            std::int32_t number=0;const char* body=nullptr;std::size_t length=0;
+            if(!source->read_line_text(i,number,body,length))return failure(number,source->error());
+            // Conservative lexical probe. Literals/comments may enable harmless
+            // markers, but ordinary ASCII programs retain their original IL.
+            for(const char* p=body;*p;++p) {
+                Parser probe;probe.p=p;
+                if(probe.match_word("ON")&&probe.match_word("ERROR")){control.error_tracking=true;break;}
+            }
+        }
+    }
     int active_function=-1;
     // Pass 1: collect every signature before resolving any expression call.
     if(structured) {
@@ -3011,9 +3441,12 @@ CompileResult BasicCompiler::compile_source(
                 if(!signature.parse_identifier(name,sizeof(name))||!signature.expect_char('('))
                     return failure(static_cast<int>(i+1),"BAD FUNCTION SIGNATURE");
                 char stem[kSymbolNameLength];std::strcpy(stem,name);
-                const auto n=std::strlen(stem);if(n&&stem[n-1]=='$')stem[n-1]=0;
+                const auto n=std::strlen(stem);if(n&&(stem[n-1]=='$'||stem[n-1]=='#'||stem[n-1]=='%'))stem[n-1]=0;
                 char string_builtin[kSymbolNameLength+1];std::snprintf(string_builtin,sizeof(string_builtin),"%s$",stem);
-                if(function_id(name)>=0 || function_id(stem)>=0 || function_id(string_builtin)>=0)
+                const auto reserved_builtin=[](int id){return id>=0&&id!=FnId::ERR&&id!=FnId::ERL;};
+                // ERR/ERL were legal user-function names before v0.96.
+                // Explicit calls to those existing functions retain precedence.
+                if(reserved_builtin(function_id(name)) || reserved_builtin(function_id(stem)) || reserved_builtin(function_id(string_builtin)))
                     return failure(static_cast<int>(i+1),"BUILT-IN FUNCTION COLLISION");
                 if(output.find_function(name,true)>=0)
                     return failure(static_cast<int>(i+1),"DUPLICATE FUNCTION");
@@ -3074,7 +3507,7 @@ CompileResult BasicCompiler::compile_source(
             for(std::size_t f=0;f<output.function_count;++f) {
                 auto& fn=output.functions[f];
                 if(fn.source_row!=number)continue;
-                if(active_function>=0||control.for_depth||control.while_depth||control.do_depth||control.if_depth||control.select_depth)
+                if(active_function>=0||control.for_depth||control.while_depth||control.do_depth||control.if_depth||control.select_depth||control.try_depth)
                     return failure(number,"FUNCTION MUST BE TOP LEVEL");
                 active_function=static_cast<int>(f);
                 Op skip;skip.code=OpCode::JMP;skip.a=-1;
@@ -3087,7 +3520,7 @@ CompileResult BasicCompiler::compile_source(
                 auto& fn=output.functions[active_function];
                 if(number==fn.source_row)continue;
                 if(number==fn.end_row) {
-                    if(control.for_depth||control.while_depth||control.do_depth||control.if_depth||control.select_depth)
+                    if(control.for_depth||control.while_depth||control.do_depth||control.if_depth||control.select_depth||control.try_depth)
                         return failure(number,"UNTERMINATED BLOCK IN FUNCTION");
                     if(!fn.has_return)return failure(number,"FUNCTION RETURN MISSING");
                     Op fallthrough;fallthrough.code=OpCode::FUNCTION_FALLTHROUGH;
@@ -3108,6 +3541,7 @@ CompileResult BasicCompiler::compile_source(
         }
     }
 
+    if(control.try_depth!=0)return failure(static_cast<std::int32_t>(count),"TRY WITHOUT END TRY");
     if(control.select_depth!=0)return failure(static_cast<std::int32_t>(count),"SELECT WITHOUT END SELECT");
     if(control.if_depth!=0)return failure(static_cast<std::int32_t>(count),"IF WITHOUT END IF");
     if (control.for_depth != 0) {
@@ -3132,7 +3566,7 @@ CompileResult BasicCompiler::compile_source(
     for (std::size_t i = 0; i < output.code_count; ++i) {
         Op& op = output.code[i];
 
-        if ((op.code != OpCode::JMP && op.code != OpCode::GOSUB) ||
+        if ((op.code != OpCode::JMP && op.code != OpCode::GOSUB && op.code != OpCode::ERROR_ON && op.code != OpCode::ERROR_RESUME) ||
             op.b != 1) {
             continue;
         }

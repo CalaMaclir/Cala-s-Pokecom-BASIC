@@ -1,5 +1,6 @@
 // Production REPL/password editor/network state machine; hardware is mocked.
 #define CPB_REAL_LINE_EDITOR 1
+#define CPB_SERIAL_CONSOLE_FIXTURE 1
 #define CPB_PRODUCTION_NETWORK 1
 #include "benchmark_platform.hpp"
 #include "wifi_profiles.hpp"
@@ -11,8 +12,6 @@ void screen_put_char(char c) { output += c; }
 void serial_put_char_raw(char) {} void serial_put_string_raw(const char*) {}
 }
 namespace rmb::network {
-bool file_server_start() { return false; }
-bool file_server_running() { return false; }
 }
 using namespace rmb;
 using namespace rmb::network;

@@ -22,6 +22,9 @@
 namespace {
 struct UiRow { std::string text;std::uint32_t fg=0,bg=0; };
 std::array<UiRow,40> ui_rows;
+std::array<UiRow,20> ui_text16_rows;
+std::vector<std::string> ui_popup_texts;
+std::vector<std::array<int,4>> ui_popup_rects;
 std::function<void()> ui_before_key;
 #ifdef CPB_PRODUCTION_NETWORK
 std::function<rmb::platform::RuntimeKeyResult()> wifi_key;
@@ -94,6 +97,17 @@ void reset_editor_draw_counters() {
 }
 }
 namespace rmb::platform {
+#ifdef CPB_PRODUCTION_DISPLAY_FIXTURE
+void put_char(char c) { output += c; picocalc::display::put_char(c); }
+void put_string(const char* s) { while (*s) put_char(*s++); }
+int cursor_column() { return picocalc::display::cursor_column(); }
+int cursor_row() { return picocalc::display::cursor_row(); }
+void set_cursor_visible(bool visible) { picocalc::display::set_cursor_visible(visible); }
+void set_cursor_position(int c, int row) { picocalc::display::set_cursor_position(c,row); }
+int text_rows() { return picocalc::display::runtime_rows(); }
+int text_columns() { return picocalc::display::runtime_columns(); }
+void scroll_text_rows(int rows) { picocalc::display::scroll_text_rows(rows); }
+#else
 void put_char(char c) { output += c; col = c == '\n' || c == '\r' ? 0 : col + 1; }
 void put_string(const char* s) { while (*s) put_char(*s++); }
 int cursor_column() { return col; }
@@ -108,6 +122,7 @@ void set_cursor_position(int c, int row) {
 int text_rows() { return 40; }
 int text_columns() { return 53; }
 void scroll_text_rows(int) {}
+#endif
 void collect_navigation_burst(
     int key,
     NavigationStepCallback callback,
@@ -122,35 +137,62 @@ void collect_navigation_burst(
     editor_in_burst = false;
 }
 std::vector<bool> host_key_repeats;
+std::vector<bool> host_key_shifts;
 bool host_key_repeat = false;
+bool host_key_shift = false;
 bool last_key_repeat() { return host_key_repeat; }
 int get_char_timeout(std::uint32_t) { return get_char(); }
+int poll_char() { return get_char(); }
 int get_char() {
     if(ui_before_key)ui_before_key();
     if (editor_key_index == 0) reset_editor_draw_counters();
     if (editor_key_index < editor_keys.size()) {
         host_key_repeat = editor_key_index < host_key_repeats.size() && host_key_repeats[editor_key_index];
+        host_key_shift = editor_key_index < host_key_shifts.size() && host_key_shifts[editor_key_index];
         return editor_keys[editor_key_index++];
     }
+    host_key_repeat = host_key_shift = false;
     return 0xb1;
 }
+#ifdef CPB_PRODUCTION_DISPLAY_FIXTURE
+void clear_to_eol() { picocalc::display::clear_to_eol(); }
+#else
 void clear_to_eol() {}
+#endif
 ConsoleMode get_console_mode() { return ConsoleMode::Both; }
+#ifndef CPB_SERIAL_CONSOLE_FIXTURE
+// Ordinary runtime fixtures capture LCD output without a serial terminal.
+bool terminal_console_enabled() { return false; }
+void serial_put_string_raw(const char*) {}
+#endif
+#ifdef CPB_PRODUCTION_DISPLAY_FIXTURE
+void set_status_area_enabled(bool enabled) { picocalc::display::set_status_area_enabled(enabled); }
+#else
 void set_status_area_enabled(bool) {}
+#endif
 void set_rtc_source(RtcSource) {}
 bool set_rtc_address(std::uint8_t) { return true; }
 std::uint8_t rtc_address() { return 0x51; }
 const char* rtc_source_name() { return "AUTO"; }
 bool set_lcd_backlight(std::uint8_t) { return true; }
 bool set_cpu_clock_mhz(std::uint32_t) { return true; }
-void set_text_color(std::uint32_t,std::uint32_t) {}
 void set_console_mode(ConsoleMode) {}
-void clear_lcd() { ui_rows={}; }
-void clear_lcd_color(std::uint32_t) { ui_rows={}; }
+#ifdef CPB_PRODUCTION_DISPLAY_FIXTURE
+void set_text_color(std::uint32_t fg,std::uint32_t bg) { picocalc::display::set_text_color(fg,bg); }
+void clear_lcd() { picocalc::display::clear(); }
+void clear_lcd_color(std::uint32_t bg) { picocalc::display::clear(bg); }
+bool status_area_enabled() { return picocalc::display::status_area_enabled(); }
+void set_function_key_bar_enabled(bool enabled) { picocalc::display::set_function_key_bar_enabled(enabled); }
+bool function_key_bar_enabled() { return picocalc::display::function_key_bar_enabled(); }
+#else
+void set_text_color(std::uint32_t,std::uint32_t) {}
+void clear_lcd() { ui_rows={};ui_text16_rows={}; }
+void clear_lcd_color(std::uint32_t) { ui_rows={};ui_text16_rows={}; }
 bool status_area_enabled() { return true; }
 void set_function_key_bar_enabled(bool) {}
 bool function_key_bar_enabled() { return true; }
-bool shift_held() { return false; }
+#endif
+bool shift_held() { return host_key_shift; }
 bool caps_lock_enabled() { return false; }
 bool get_battery_status(int&, bool&) { return false; }
 bool host_keyboard_query = false;
@@ -176,13 +218,37 @@ void sleep_millis(std::uint32_t ms) {
     mock_network::service_radio();
 #endif
 }
+#ifdef CPB_PRODUCTION_DISPLAY_FIXTURE
+void draw_text_row(int row,const char* text,std::uint32_t fg,std::uint32_t bg) {
+    picocalc::display::draw_text_row(row,text,fg,bg);
+}
+void draw_legacy_text_row(int row,const char* text,std::uint32_t fg,std::uint32_t bg) {
+    picocalc::display::draw_legacy_text_row(row,text,fg,bg);
+}
+void fill_legacy_rect(int x,int y,int width,int height,std::uint32_t color) {
+    picocalc::display::fill_legacy_rect(x,y,width,height,color);
+}
+void draw_legacy_text_rect(int x,int y,int width,int height,const char* text,
+                           std::uint32_t fg,std::uint32_t bg) {
+    picocalc::display::draw_legacy_text_rect(x,y,width,height,text,fg,bg);
+}
+void draw_text_span(int row,int column,const char* text,int columns,
+                    std::uint32_t fg,std::uint32_t bg) {
+    picocalc::display::draw_text_span(row,column,text,columns,fg,bg);
+}
+#else
 void draw_text_row(
     int row,
     const char* text,
     std::uint32_t fg,
     std::uint32_t bg
 ) {
-    assert(row>=0&&row<40);ui_rows[row]={text?text:"",fg,bg};
+    if(runtime_screen::editor_active && runtime_screen::current==TextScreenMode::Text16) {
+        assert(row>=0&&row<editor_layout::text16_rows);
+        ui_text16_rows[row]={text?text:"",fg,bg};
+    } else {
+        assert(row>=0&&row<40);ui_rows[row]={text?text:"",fg,bg};
+    }
     if(capture_editor_text) {
         editor_text_rows.emplace_back(text?text:"");
         editor_screen_rows.emplace_back(row, text?text:"");
@@ -192,6 +258,26 @@ void draw_text_row(
         if (editor_in_burst) ++editor_body_row_draws_in_burst;
     }
     if (row == 1 || row == 36) ++editor_status_row_draws;
+}
+void draw_legacy_text_row(int row,const char* text,std::uint32_t fg,std::uint32_t bg) {
+    assert(row>=0&&row<40);ui_rows[row]={text?text:"",fg,bg};
+    if(capture_editor_text) {
+        editor_text_rows.emplace_back(text?text:"");
+        editor_screen_rows.emplace_back(row,text?text:"");
+    }
+    if(row==1||row==36)++editor_status_row_draws;
+}
+void fill_legacy_rect(int x,int y,int width,int height,std::uint32_t) {
+    assert(x>=0&&y>=0&&width>0&&height>0&&x+width<=320&&y+height<=320);
+    ui_popup_rects.push_back({x,y,width,height});
+    for(int row=(y+7)/8;row<40 && row*8+8<=y+height;++row) ui_rows[row]={};
+}
+void draw_legacy_text_rect(int x,int y,int width,int height,const char* text,
+                           std::uint32_t fg,std::uint32_t bg) {
+    assert(x>=0&&y>=0&&width>0&&height>0&&x+width<=320&&y+height<=320);
+    ui_popup_rects.push_back({x,y,width,height});
+    ui_popup_texts.emplace_back(text?text:"");
+    if(y/8<40) ui_rows[y/8]={std::string(text?text:"").substr(0,width/6),fg,bg};
 }
 void draw_text_span(
     int,
@@ -207,9 +293,15 @@ void draw_text_span(
     }
     if (editor_in_burst) ++editor_span_draws_in_burst;
 }
+#endif
 void set_graphics_color(std::uint32_t n) { current_color=n; }
 std::uint32_t graphics_color() { return current_color; }
-void graphics_clear(std::uint32_t n) { current_color=n; hash_graphic(n); }
+void graphics_clear(std::uint32_t n) {
+    current_color=n; hash_graphic(n);
+#ifdef CPB_PRODUCTION_DISPLAY_FIXTURE
+    picocalc::display::graphics_clear(n);
+#endif
+}
 void graphics_pixel(int x,int y) { ++pixels; hash_graphic(x);hash_graphic(y);hash_graphic(current_color); }
 void graphics_line(int,int,int,int) {}
 void graphics_line_to(int,int) {}
@@ -335,11 +427,21 @@ bool break_requested() {
 }
 namespace rmb::storage {
 const char* host_storage_error = "OK";
+#ifdef CPB_DATA_FILES_TEST
+Owner data_owner = Owner::Firmware;
+bool data_available = true, data_locked = false;
+Owner owner() { return data_owner; }
+bool available() { return data_available; }
+bool init() { return data_available; }
+bool try_lock() { if(data_locked)return false; data_locked=true; return true; }
+void unlock() { assert(data_locked);data_locked=false; }
+#else
 Owner owner() { return Owner::Firmware; }
 bool available() { return true; }
 bool init() { return true; }
 bool try_lock() { return true; }
 void unlock() {}
+#endif
 bool card_present() { return true; }
 const char* last_error() { return host_storage_error; }
 bool save_program(const char* name, ProgramStore& program) {
@@ -375,12 +477,17 @@ void shutdown() {}
 bool initialized() { return false; }
 bool connect(const char*, const char*) { return true; }
 bool connected() { return false; }
-bool file_server_start() { return true; }
-bool file_server_running() { return false; }
 }
 #endif
 #ifndef CPB_REAL_LINE_EDITOR
-namespace rmb { std::size_t LineEditor::read(char* b, std::size_t, CommandHistory*, const char*) { b[0]=0; return 0; }
+namespace rmb { std::size_t LineEditor::read_input(char* b, std::size_t n) { return read(b,n); }
+std::size_t LineEditor::read_input(char* b, std::size_t n, InputContext) { return read_input(b,n); }
+std::size_t LineEditor::read(char* b,std::size_t n,CommandHistory* h,const char* s,InputPolicy) {return read(b,n,h,s);}
+std::size_t LineEditor::read_dialog(char* b,std::size_t n,const char* initial,
+    input_hotkeys::EventOwner&) { return read(b,n,nullptr,initial); }
+std::size_t LineEditor::read_dialog(char* b,std::size_t n,const char* initial,
+    input_hotkeys::EventOwner& owner,const DialogPresentation&) { return read_dialog(b,n,initial,owner); }
+std::size_t LineEditor::read(char* b, std::size_t, CommandHistory*, const char*) { b[0]=0; return 0; }
 #ifdef RMB_LINE_EDITOR_WORKFLOW_API
 std::size_t LineEditor::read(char* b, std::size_t n, CommandHistory* h, const char* s, bool) {return read(b,n,h,s);}
 #endif

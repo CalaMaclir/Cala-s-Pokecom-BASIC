@@ -8,7 +8,8 @@ namespace rmb::bluetooth {
 enum class Profile : std::uint8_t {
     Unknown = 0,
     HidKeyboard = 2,
-    BleKeyboard = 3
+    BleKeyboard = 3,
+    FilePush = 4
 };
 
 inline bool is_keyboard_profile(Profile profile) {
@@ -16,10 +17,15 @@ inline bool is_keyboard_profile(Profile profile) {
            profile == Profile::BleKeyboard;
 }
 
+inline bool is_supported_profile(Profile profile) {
+    return is_keyboard_profile(profile) || profile == Profile::FilePush;
+}
+
 inline const char* profile_name(Profile profile) {
     switch (profile) {
     case Profile::HidKeyboard: return "KEYBD C";
     case Profile::BleKeyboard: return "KEYBD LE";
+    case Profile::FilePush: return "FILE OPP";
     default: return "UNKNOWN";
     }
 }

@@ -231,7 +231,7 @@ def publish(config):
     except urllib.error.HTTPError as error:
         if error.code!=404:raise
         release=api('POST','/releases',{'tag_name':tag,'target_commitish':receipt['public_commit'],
-            'name':"Cala's Pokecom BASIC Version "+config['version'],
+            'name':"Cala's Pokecom BASIC Version "+config.get('display_version', config['version']),
             'body':(OUT/'release-body.md').read_text(),'draft':True,'prerelease':False})
     expected={x['name']:x for x in receipt['assets']}
     if release['draft']:

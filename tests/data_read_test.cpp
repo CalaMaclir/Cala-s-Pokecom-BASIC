@@ -11,7 +11,7 @@ extern "C" void* __wrap_realloc(void* memory,std::size_t bytes) {
 
 struct CacheImageHeader {
     std::uint32_t magic;std::uint16_t version,header_bytes;std::uint64_t revision;
-    std::uint32_t code_count,number_count,string_used,symbol_count,line_count;
+    std::uint32_t code_count,number_count,double_count,integer_count,string_used,symbol_count,line_count;
     rmb::ProgramSourceMode mode;
     std::uint32_t rows,functions,locals,data_count,crc;
 };
@@ -25,8 +25,8 @@ static void corrupt_cache(Language93Session& s,const std::function<void(CacheIma
     assert(cache.store(s.source.revision(),*s.code));
     const auto region=rmb::psram::allocation(rmb::psram::Client::CompiledCache);
     CacheImageHeader header{};assert(rmb::psram::read(region.base_address,&header,sizeof(header)));
-    assert(header.version==6&&header.header_bytes==sizeof(header));
-    const auto size=header.code_count*sizeof(rmb::Op)+header.number_count*sizeof(rmb::BasicNumber)+
+    assert(header.version==10&&header.header_bytes==sizeof(header));
+    const auto size=header.code_count*sizeof(rmb::Op)+header.number_count*sizeof(rmb::BasicNumber)+header.double_count*sizeof(double)+header.integer_count*sizeof(std::int32_t)+
         header.string_used+header.symbol_count*sizeof(rmb::Symbol)+header.line_count*sizeof(rmb::LinePc)+
         header.rows*sizeof(rmb::SourceRowPc)+header.functions*offsetof(rmb::FunctionInfo,locals)+
         header.locals*sizeof(rmb::LocalSymbol)+header.data_count*sizeof(rmb::DataItem);
@@ -85,6 +85,8 @@ int main() {
     output.clear();const auto direct_result=s.vm->run_direct(*s.code);
     assert(!direct_result.ok&&std::strstr(direct_result.message,"REQUIRE STORED PROGRAM"));
     s.check_runs("9LAST\r\n");
+    corrupt_cache(s,[](auto& h,auto&){h.version=8;}); // superseded Stage 3–6 cache is a miss
+    corrupt_cache(s,[](auto& h,auto&){h.version=7;}); // old Stage 1+2 cache is a miss
     corrupt_cache(s,[](auto& h,auto&){h.data_count=rmb::kMaxDataItems+1;});
     corrupt_cache(s,[](auto&,auto& p){p[p.size()-4]=0;p[p.size()-3]=0x80;}); // invalid tag 2
     corrupt_cache(s,[](auto&,auto& p){p[p.size()-4]=0xff;p[p.size()-3]=0x3f;}); // number index
@@ -142,5 +144,5 @@ int main() {
     assert(!failed.restore(s.source.revision(),*restored,s.code->source_mode));fail_realloc_after=0;
     assert(!failed.valid()&&!restored->data_items);
     assert(!rmb::psram::allocation(rmb::psram::Client::CompiledCache).active);
-    std::puts("Stage 3D DATA/READ/RESTORE: PASS (both modes, arrays, functions, cursor reset, format 6 CRC/structural validation)");
+    std::puts("Stage 3D DATA/READ/RESTORE: PASS (both modes, arrays, functions, cursor reset, format 9 CRC/structural validation)");
 }

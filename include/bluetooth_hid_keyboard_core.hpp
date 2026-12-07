@@ -37,6 +37,7 @@ public:
     void set_caps_lock(bool enabled) { caps_lock_ = enabled; }
     bool shift_held() const;
     bool last_key_repeat() const { return last_key_repeat_; }
+    bool last_key_shift() const { return last_key_shift_; }
     std::uint32_t overflow_count() const { return overflow_count_; }
 
     static int translate_usage(
@@ -56,6 +57,8 @@ private:
     int queue_[kQueueCapacity] = {};
     bool queue_repeat_[kQueueCapacity] = {};
     bool last_key_repeat_ = false;
+    bool queue_shift_[kQueueCapacity] = {};
+    bool last_key_shift_ = false;
     std::size_t queue_read_ = 0;
     std::size_t queue_write_ = 0;
     std::uint8_t last_keys_[kMaxKeys] = {};

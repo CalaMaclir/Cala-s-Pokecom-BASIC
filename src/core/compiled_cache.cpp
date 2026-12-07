@@ -14,7 +14,7 @@ namespace rmb {
 namespace {
 
 constexpr std::uint32_t kMagic = 0x43504348u; // "CPCH"
-constexpr std::uint16_t kFormatVersion = 6; // v0.93 EXIT / DATA / SELECT payload
+constexpr std::uint16_t kFormatVersion = 10; // v0.96 error/screen opcodes; old caches are recompiled
 constexpr std::size_t kMaximumCachedLines = 4096;
 
 constexpr std::size_t kFunctionHeaderBytes=offsetof(FunctionInfo,locals);
@@ -25,6 +25,7 @@ struct CacheHeader {
     std::uint64_t source_revision = 0;
     std::uint32_t code_count = 0;
     std::uint32_t number_count = 0;
+    std::uint32_t double_count = 0, integer_count = 0;
     std::uint32_t string_used = 0;
     std::uint32_t symbol_count = 0;
     std::uint32_t line_count = 0;
@@ -56,6 +57,7 @@ bool valid_counts(const CacheHeader& header) {
         header.header_bytes == sizeof(CacheHeader) &&
         header.code_count <= kMaxOps &&
         header.number_count <= kNumberPoolSize &&
+        header.double_count <= kNumberPoolSize && header.integer_count <= kNumberPoolSize &&
         header.string_used >= 1 &&
         header.string_used <= kStringPoolSize &&
         header.symbol_count <= kMaxSymbols &&
@@ -68,6 +70,7 @@ bool valid_counts(const CacheHeader& header) {
 std::size_t payload_bytes(const CacheHeader& header) {
     return static_cast<std::size_t>(header.code_count) * sizeof(Op) +
         static_cast<std::size_t>(header.number_count) * sizeof(BasicNumber) +
+        header.double_count*sizeof(double)+header.integer_count*sizeof(std::int32_t)+
         static_cast<std::size_t>(header.string_used) +
         static_cast<std::size_t>(header.symbol_count) * sizeof(Symbol) +
         static_cast<std::size_t>(header.line_count) * sizeof(LinePc) +
@@ -82,6 +85,8 @@ std::uint32_t payload_crc(const CompiledProgram& program) {
     crc = crc32_update(
         crc, program.number_pool,
         program.number_count * sizeof(BasicNumber));
+    crc=crc32_update(crc,program.double_pool,program.double_count*sizeof(double));
+    crc=crc32_update(crc,program.integer_pool,program.integer_count*sizeof(std::int32_t));
     crc = crc32_update(
         crc, program.string_pool, program.string_used);
     crc = crc32_update(
@@ -153,6 +158,8 @@ bool CompiledProgramCache::store(
     header.source_revision = source_revision;
     header.code_count = static_cast<std::uint32_t>(program.code_count);
     header.number_count = static_cast<std::uint32_t>(program.number_count);
+    header.double_count=static_cast<std::uint32_t>(program.double_count);
+    header.integer_count=static_cast<std::uint32_t>(program.integer_count);
     header.string_used = static_cast<std::uint32_t>(program.string_used);
     header.symbol_count = static_cast<std::uint32_t>(program.symbol_count);
     header.line_count = static_cast<std::uint32_t>(program.line_count);
@@ -200,6 +207,8 @@ bool CompiledProgramCache::store(
         write_bytes(
             address, program.number_pool,
             program.number_count * sizeof(BasicNumber)) &&
+        write_bytes(address,program.double_pool,program.double_count*sizeof(double)) &&
+        write_bytes(address,program.integer_pool,program.integer_count*sizeof(std::int32_t)) &&
         write_bytes(
             address, program.string_pool,
             program.string_used) &&
@@ -265,7 +274,7 @@ bool CompiledProgramCache::restore(
     }
 
     if (!output.reserve_lines(header.line_count) || !output.reserve_source_rows(header.source_row_count)||
-        !output.reserve_data(header.data_count)) {
+        !output.reserve_data(header.data_count)||!output.reserve_typed_numbers(header.double_count,header.integer_count)) {
         output.reset();
         release_region();
         ++misses_;
@@ -274,6 +283,7 @@ bool CompiledProgramCache::restore(
 
     output.code_count = header.code_count;
     output.number_count = header.number_count;
+    output.double_count=header.double_count;output.integer_count=header.integer_count;
     output.string_used = header.string_used;
     output.symbol_count = header.symbol_count;
     output.line_count = header.line_count;
@@ -286,6 +296,8 @@ bool CompiledProgramCache::restore(
         read_bytes(
             address, output.number_pool,
             output.number_count * sizeof(BasicNumber)) &&
+        read_bytes(address,output.double_pool,output.double_count*sizeof(double)) &&
+        read_bytes(address,output.integer_pool,output.integer_count*sizeof(std::int32_t)) &&
         read_bytes(
             address, output.string_pool,
             output.string_used) &&
@@ -315,7 +327,7 @@ bool CompiledProgramCache::restore(
         auto& fn=output.functions[i];
         ok=read_bytes(address,&fn,kFunctionHeaderBytes);
         ok=ok&&fn.local_count<=kMaxFunctionLocals&&fn.parameter_count<=kMaxFunctionParameters&&
-            fn.parameter_count<=fn.local_count&&fn.numeric_local_count+fn.string_local_count==fn.local_count&&
+            fn.parameter_count<=fn.local_count&&fn.numeric_local_count+fn.double_local_count+fn.integer_local_count+fn.string_local_count==fn.local_count&&
             fn.entry_pc>=0&&fn.end_pc>fn.entry_pc&&static_cast<std::size_t>(fn.end_pc)<=output.code_count&&
             std::memchr(fn.name,0,sizeof(fn.name));
         total_locals+=fn.local_count;
@@ -339,7 +351,7 @@ bool CompiledProgramCache::restore(
         const auto& fn=output.functions[i];
         for(std::size_t j=0;j<fn.local_count;++j) {
             const auto& local=fn.locals[j];
-            if(local.slot>=(local.symbol.is_string?fn.string_local_count:fn.numeric_local_count)||
+            if(local.slot>=fn.slots(local.symbol.type)||
                !std::memchr(local.symbol.name,0,kSymbolNameLength)) {
                 output.reset();release_region();++misses_;return false;
             }

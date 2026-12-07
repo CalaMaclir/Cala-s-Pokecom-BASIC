@@ -606,6 +606,17 @@ int main(int argc,char** argv) {
     assert(p.resume_after_usb());
     assert(listing(p)==usb_changed);
 
+    for(auto mode:{ProgramStorageMode::InternalRam,ProgramStorageMode::SdCard}) {
+        ProgramStore unicode;unicode.set_root(root.c_str());assert(unicode.initialize(mode));
+        const std::string text="10 PRINT \"日本語\"\n20 REM 日本語コメント\n";
+        write(root+"UTF8.BAS",text);assert(unicode.load("UTF8.BAS"));assert(listing(unicode)==text);
+        assert(unicode.save("UTF8COPY.BAS"));assert(read(root+"UTF8COPY.BAS")==text);
+        assert(unicode.load("UTF8COPY.BAS"));assert(listing(unicode)==text);
+        assert(unicode.new_program(ProgramSourceMode::Structured));
+        write(root+"UTF8ROWS.BAS","PRINT \"日本語\"\nREM 日本語コメント\n");
+        assert(unicode.load("UTF8ROWS.BAS"));assert(unicode.save("UTF8ROWSCOPY.BAS"));
+        assert(read(root+"UTF8ROWS.BAS")==read(root+"UTF8ROWSCOPY.BAS"));
+    }
     std::filesystem::remove_all(temp);
     std::puts("Program storage transactions, backend parity and failures passed");
 }

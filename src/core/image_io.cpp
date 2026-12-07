@@ -53,9 +53,10 @@ const char* save_bmp(FILE* file, int x1, int y1, int x2, int y2,
     return nullptr;
 }
 
-const char* load_bmp(FILE* file, int x, int y, DrawRow draw, void* context) {
+const char* inspect_bmp(FILE* file, BmpInfo& info) {
     // Validate all sizes before the first pixel is drawn. Use 64-bit arithmetic
     // even on ARM/newlib, where long and file offsets are only 32 bits.
+    if (!file || std::fseek(file, 0, SEEK_SET) != 0) return "IMAGE READ ERROR";
     std::uint8_t header[54] = {};
     if (std::fread(header, 1, sizeof(header), file) != sizeof(header))
         return "INVALID BMP HEADER";
@@ -74,7 +75,7 @@ const char* load_bmp(FILE* file, int x, int y, DrawRow draw, void* context) {
     const std::uint64_t required = offset + stride * std::uint64_t(height);
     const std::uint64_t declared = le32(header + 2);
     const std::uint64_t image_bytes = le32(header + 34);
-    if (offset < 14u + dib || required > LONG_MAX || declared < required ||
+    if (offset < 14u + dib || required > INT32_MAX || declared < required ||
         (image_bytes != 0 && image_bytes != stride * std::uint64_t(height)))
         return "INVALID BMP SIZE";
     if (std::fseek(file, 0, SEEK_END) != 0) return "IMAGE READ ERROR";
@@ -83,6 +84,16 @@ const char* load_bmp(FILE* file, int x, int y, DrawRow draw, void* context) {
     if (std::uint64_t(actual) < required || std::uint64_t(actual) < declared)
         return "TRUNCATED BMP";
 
+    info={static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),dib,static_cast<std::uint32_t>(offset),stride,signed_height<0};
+    return nullptr;
+}
+
+const char* load_bmp(FILE* file, int x, int y, DrawRow draw, void* context) {
+    BmpInfo info;
+    if (const char* error=inspect_bmp(file,info)) return error;
+    if (!draw) return "IMAGE DRAW ERROR";
+    const auto width=std::int64_t(info.width),height=std::int64_t(info.height);
+    const auto offset=std::uint64_t(info.offset),stride=info.stride;
     const std::int64_t left = std::max<std::int64_t>(0, x);
     const std::int64_t top = std::max<std::int64_t>(0, y);
     const std::int64_t right = std::min<std::int64_t>(screen_width, std::int64_t(x) + width);
@@ -93,13 +104,44 @@ const char* load_bmp(FILE* file, int x, int y, DrawRow draw, void* context) {
     std::uint8_t row[screen_width * 3];
     for (auto dy = top; dy < bottom; ++dy) {
         const auto sy = dy - y;
-        const auto file_y = signed_height < 0 ? sy : height - 1 - sy;
+        const auto file_y = info.top_down ? sy : height - 1 - sy;
         const auto position = offset + std::uint64_t(file_y) * stride +
                               std::uint64_t(left - x) * 3u;
         if (std::fseek(file, static_cast<long>(position), SEEK_SET) != 0 ||
             std::fread(row, 3u, pixels, file) != static_cast<std::size_t>(pixels))
             return "IMAGE READ ERROR";
         draw(context, static_cast<int>(left), static_cast<int>(dy), row, pixels);
+    }
+    return nullptr;
+}
+const char* preview_bmp(FILE* file,int x,int y,int max_width,int max_height,DrawRow draw,void* context) {
+    BmpInfo info;
+    if (const char* error=inspect_bmp(file,info)) return error;
+    if (!draw || max_width<=0 || max_height<=0 || max_width>screen_width || max_height>screen_height ||
+        x<0 || y<0 || x>screen_width-max_width || y>screen_height-max_height) return "BAD PREVIEW REGION";
+    std::uint32_t w=info.width,h=info.height;
+    if (w>static_cast<unsigned>(max_width) || h>static_cast<unsigned>(max_height)) {
+        if (std::uint64_t(w)*max_height > std::uint64_t(h)*max_width) {
+            h=std::max<std::uint32_t>(1,std::uint64_t(h)*max_width/w);w=max_width;
+        } else { w=std::max<std::uint32_t>(1,std::uint64_t(w)*max_height/h);h=max_height; }
+    }
+    x+=(max_width-static_cast<int>(w))/2;y+=(max_height-static_cast<int>(h))/2;
+    std::uint8_t source[screen_width*3],output[screen_width*3];
+    for(std::uint32_t dy=0;dy<h;++dy) {
+        const auto sy=std::uint64_t(dy)*info.height/h;
+        const auto fy=info.top_down?sy:info.height-1-sy;
+        std::uint32_t cached=UINT32_MAX,available=0;
+        for(std::uint32_t dx=0;dx<w;++dx) {
+            const auto sx=static_cast<std::uint32_t>(std::uint64_t(dx)*info.width/w);
+            if(cached==UINT32_MAX || sx<cached || sx-cached>=available) {
+                cached=sx;available=std::min<std::uint32_t>(screen_width,info.width-sx);
+                const auto position=info.offset+fy*info.stride+std::uint64_t(sx)*3;
+                if(std::fseek(file,static_cast<long>(position),SEEK_SET)!=0 ||
+                   std::fread(source,3,available,file)!=available) return "IMAGE READ ERROR";
+            }
+            std::copy_n(source+(sx-cached)*3,3,output+dx*3);
+        }
+        draw(context,x,y+static_cast<int>(dy),output,static_cast<int>(w));
     }
     return nullptr;
 }

@@ -54,8 +54,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ccache
-          python3 tools/ci_host_tests.py --self-test
-          python3 -u tools/ci_host_tests.py
+          python3 tests/host/run_public_tests.py --self-test
+          python3 -u tests/host/run_public_tests.py
       - name: Preserve audited release assets and host results
         uses: actions/upload-artifact@v4
         with:

@@ -30,6 +30,7 @@ constexpr std::uint8_t key_caps_lock = 0xc1;
 constexpr std::uint32_t boot_quiet_ms = 750;
 constexpr std::uint32_t bus_idle_stable_ms = 30;
 constexpr std::uint32_t safe_probe_settle_ms = 16;
+constexpr std::uint32_t battery_refresh_ms = 2000;
 
 bool initialized = false;
 bool ctrl_held = false;
@@ -37,6 +38,8 @@ bool shift_left_held = false;
 bool shift_right_held = false;
 bool alt_held = false;
 bool caps_lock = false;
+bool space_pressed = false;
+bool toggle_space_owned = false;
 int held_navigation_key = -1;
 bool returned_repeat = false;
 RtcError rtc_error = RtcError::None;
@@ -55,6 +58,13 @@ std::uint32_t recovery_probe_due_ms = 0;
 bool bios_query_pending = false;
 bool bios_reply_received = false;
 std::uint8_t cached_bios_version = 0;
+bool battery_known = false;
+std::uint8_t cached_battery = 0;
+bool battery_query_pending = false;
+bool battery_read_pending = false;
+bool battery_attempted = false;
+std::uint32_t battery_attempt_ms = 0;
+std::uint32_t battery_read_due_ms = 0;
 bool lcd_backlight_known = false;
 bool lcd_backlight_pending = false;
 std::uint8_t desired_lcd_backlight = 160;
@@ -63,7 +73,8 @@ bool keyboard_backlight_pending = false;
 std::uint8_t desired_keyboard_backlight = 0;
 
 bool navigation_repeatable(int key) {
-    return key == 0xb4 || key == 0xb5 || key == 0xb6 || key == 0xb7;
+    return key == 0xb4 || key == 0xb5 || key == 0xb6 || key == 0xb7 ||
+           key == 0xd6 || key == 0xd7;
 }
 
 std::uint8_t bcd_to_bin(std::uint8_t value) {
@@ -86,6 +97,8 @@ void reset_host_key_state() {
     shift_right_held = false;
     alt_held = false;
     ctrl_held = false;
+    space_pressed = false;
+    toggle_space_owned = false;
     held_navigation_key = -1;
 }
 
@@ -365,7 +378,7 @@ bool service_startup() {
 bool service_pending_backlight() {
     const auto& state = recovery_policy.diagnostics();
     if (!state.ever_ready || state.health != Health::Ok ||
-        key_read_pending || recovery_probe_pending ||
+        key_read_pending || battery_read_pending || recovery_probe_pending ||
         recovery_probe_read_pending) return false;
 
     if (lcd_backlight_pending) {
@@ -428,6 +441,7 @@ bool service_recovery() {
     if (!recovery_policy.recovery_due(now)) return false;
     recovery_policy.begin_recovery();
     key_read_pending = false;
+    battery_read_pending = false;
     bios_query_pending = false;
     I2cError failure = I2cError::None;
     if (!recover_i2c_bus(failure)) {
@@ -445,7 +459,7 @@ bool perform_keyboard_transaction(Operation operation) {
     // Another register selection would overwrite a pending response. Auxiliary
     // operations also wait until the cold-boot handshake has succeeded.
     if (!state.ever_ready || startup_phase != StartupPhase::Ready ||
-        key_read_pending || recovery_probe_pending ||
+        key_read_pending || battery_read_pending || recovery_probe_pending ||
         recovery_probe_read_pending || state.health == Health::Lost ||
         state.health == Health::Recovering) return false;
     const I2cError error = operation();
@@ -473,11 +487,47 @@ bool write_u8_register(std::uint8_t reg_id, std::uint8_t value) {
     });
 }
 
+// Battery reads share the MCU response register with keyboard reads. Select
+// only between key transactions, then allow the MCU's 16 ms settling time
+// without blocking input/serial servicing. Keep the last good sample on error.
+bool service_pending_battery() {
+    if (key_read_pending) return false;
+    if (battery_read_pending) {
+        if (!deadline_reached(now_ms(), battery_read_due_ms)) return true;
+        std::uint8_t data[2] = {};
+        const I2cError error = transfer_error(
+            detail::bounded_i2c_read(bus, address, data, 2, 5000), 2, false);
+        battery_read_pending = false;
+        if (error == I2cError::None) {
+            cached_battery = data[1];
+            battery_known = true;
+        } else {
+            record_runtime_failure(error);
+        }
+        return true;
+    }
+    if (!battery_query_pending) return false;
+    battery_query_pending = false;
+    battery_attempted = true;
+    battery_attempt_ms = now_ms();
+    const std::uint8_t reg = battery_register;
+    const I2cError error = transfer_error(
+        i2c_write_timeout_us(bus, address, &reg, 1, false, 5000), 1, true);
+    if (error == I2cError::None) {
+        battery_read_pending = true;
+        battery_read_due_ms = now_ms() + safe_probe_settle_ms;
+    } else {
+        record_runtime_failure(error);
+    }
+    return true;
+}
+
 bool poll_key_event(std::uint8_t& state, int& code) {
     if (service_startup()) return false;
     if (service_recovery()) return false;
     const Health health = recovery_policy.diagnostics().health;
     if (health == Health::Lost || health == Health::Recovering) return false;
+    if (service_pending_battery()) return false;
     if (service_pending_backlight()) return false;
     if (bios_query_pending && !key_read_pending) {
         bios_query_pending = false;
@@ -534,6 +584,13 @@ void init() {
     bios_query_pending = false;
     bios_reply_received = false;
     cached_bios_version = 0;
+    battery_known = false;
+    cached_battery = 0;
+    battery_query_pending = false;
+    battery_read_pending = false;
+    battery_attempted = false;
+    battery_attempt_ms = 0;
+    battery_read_due_ms = 0;
     lcd_backlight_known = false;
     lcd_backlight_pending = false;
     desired_lcd_backlight = 160;
@@ -603,7 +660,7 @@ bool read_bios_version(unsigned char& value) {
     }
     const Health health = diagnostic.health;
     if (health == Health::Lost || health == Health::Recovering) return false;
-    if (key_read_pending) {
+    if (key_read_pending || battery_read_pending) {
         bios_query_pending = true;
         return false;
     }
@@ -653,21 +710,17 @@ bool get_keyboard_backlight(unsigned char& value) {
 }
 
 bool read_battery(int& percent, bool& charging) {
-    percent = -1;
-    charging = false;
-
-    std::uint8_t data[2] = {};
-    const bool ok = perform_keyboard_transaction([&]() {
-        return read_register_raw(battery_register, data, 16);
-    });
-    if (!ok) return false;
-
-    // Controller returns register id in byte 0 and battery/charging in byte 1.
-    const std::uint8_t raw = data[1];
-    charging = (raw & 0x80u) != 0;
-    percent = static_cast<int>(raw & 0x7fu);
+    // Display refreshes must neither overwrite a pending key response nor
+    // turn a temporary bus conflict into BAT: --. Polling services the request
+    // later; rate-limit attempts even after errors to keep keyboard priority.
+    if (!battery_read_pending && (!battery_attempted ||
+        static_cast<std::uint32_t>(now_ms() - battery_attempt_ms) >= battery_refresh_ms)) {
+        battery_query_pending = true;
+    }
+    percent = battery_known ? static_cast<int>(cached_battery & 0x7fu) : -1;
+    charging = battery_known && (cached_battery & 0x80u) != 0;
     if (percent > 100) percent = 100;
-    return true;
+    return battery_known;
 }
 
 bool caps_lock_enabled() {
@@ -688,7 +741,7 @@ bool navigation_key_held(int key) {
 
 bool read_rtc(RtcDateTime& value, unsigned char rtc_device_address) {
     if (!initialized || !recovery_policy.diagnostics().ever_ready ||
-        startup_phase != StartupPhase::Ready || key_read_pending ||
+        startup_phase != StartupPhase::Ready || key_read_pending || battery_read_pending ||
         recovery_probe_pending || recovery_probe_read_pending) {
         rtc_error = RtcError::NotInitialized;
         return false;
@@ -757,7 +810,7 @@ bool write_rtc(
     unsigned char rtc_device_address
 ) {
     if (!initialized || !recovery_policy.diagnostics().ever_ready ||
-        startup_phase != StartupPhase::Ready || key_read_pending ||
+        startup_phase != StartupPhase::Ready || key_read_pending || battery_read_pending ||
         recovery_probe_pending || recovery_probe_read_pending) {
         rtc_error = RtcError::NotInitialized;
         return false;
@@ -877,7 +930,7 @@ bool poll_pending() {
     return startup_phase != StartupPhase::Ready || key_read_pending ||
         recovery_probe_pending || recovery_probe_read_pending ||
         bios_query_pending || lcd_backlight_pending ||
-        keyboard_backlight_pending;
+        keyboard_backlight_pending || battery_query_pending || battery_read_pending;
 }
 
 bool last_key_repeat() { return returned_repeat; }
@@ -918,6 +971,31 @@ int read_key() {
             return key_caps_lock;
         }
         return -1;
+    }
+
+    if (c == ' ') {
+        if (state == 3) {
+            space_pressed = false;
+            toggle_space_owned = false;
+            return -1;
+        }
+        if (state == 1 || state == 2) {
+            // ClockworkPi's MCU sends printable HOLD events as state 1.
+            // Keep a Ctrl+Space press owned until Space is released, even
+            // when Ctrl is released first, and retain repeat metadata for
+            // the common UI EventOwner. Ordinary Space repeats stay text.
+            const bool repeat = space_pressed || state == 2;
+            if (!repeat) {
+                toggle_space_owned =
+                    input_hotkeys::control_space(ctrl_held, c) ==
+                    input_hotkeys::ToggleKana;
+            }
+            space_pressed = true;
+            if (toggle_space_owned) {
+                returned_repeat = repeat;
+                return input_hotkeys::ToggleKana;
+            }
+        }
     }
 
     if (state == 3) {

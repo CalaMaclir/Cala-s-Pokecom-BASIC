@@ -17,7 +17,7 @@ int main() {
     for(std::size_t i=0;i<wrapped.screen_line_count();++i){wrapped.screen_line(i,line,sizeof(line));lcd+=line;}
     assert(lcd==wrapped.rows[0].text);
     assert(!info.render_serial([](const char*,void*){return false;},nullptr));
-    for(int i=0;i<100;++i)info.add("X","%d",i);
+    for(std::size_t i=0;i<=info.capacity;++i)info.add("X","%zu",i);
     assert(info.count==info.capacity && info.overflow);
     using namespace rmb::files_input;
     PlaybackInput input;

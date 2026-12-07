@@ -37,6 +37,7 @@ MANUAL_NAMES = (
     ("System-Manual", "System Manual / システムマニュアル", "system-manual-ja.md"),
     ("Programming-Reference", "Programming Reference Manual / プログラミング・リファレンスマニュアル", "programming-reference-ja.md"),
 )
+CURRENT_VERSION = "1.0"
 FONT_NAME = "CpbIPAexGothic"
 FONT_SHA256 = ""
 SOURCE_PATH = ContextVar("manual_source_path", default=None)
@@ -232,7 +233,7 @@ def flush(buffer, story, style):
         buffer.clear()
 
 
-def markdown_story(source, st, source_path, *, legacy=False):
+def markdown_story(source, st, source_path, *, legacy=False, unicode_code=False):
     story, buffer = [], []
     lines, index = source.splitlines(), 0
     # First three headings are rendered on the cover, not again in the body.
@@ -246,7 +247,7 @@ def markdown_story(source, st, source_path, *, legacy=False):
             while index < len(lines) and not lines[index].startswith(code_fence):
                 block.append(lines[index])
                 index += 1
-            story += [KeepTogether([Spacer(1, 2), Preformatted("\n".join(block), st["code"], maxLineLength=90), Spacer(1, 4)])]
+            story += [KeepTogether([Spacer(1, 2), Preformatted("\n".join(block), ParagraphStyle("code_unicode", parent=st["code"], fontName=FONT_NAME) if unicode_code and any(ord(c)>127 for row in block for c in row) else st["code"], maxLineLength=90), Spacer(1, 4)])]
         elif line.startswith("|"):
             flush(buffer, story, st["body"])
             table_lines = [line]
@@ -385,7 +386,7 @@ def build(source, output, title, version):
     story=cover(title,version,st)+[paragraph("目次",st["h1"]),Spacer(1,8),toc,PageBreak()]
     token = SOURCE_PATH.set(source if version != "0.92" else None)
     try:
-        story+=markdown_story(source.read_text(encoding="utf-8"),st,source, legacy=version == "0.92")
+        story+=markdown_story(source.read_text(encoding="utf-8"),st,source, legacy=version == "0.92", unicode_code=version in ("0.96", "0.97", "0.98", "0.99", CURRENT_VERSION))
         doc.multiBuild(story,onFirstPage=lambda canvas,document:None,onLaterPages=page_decor,canvasmaker=fixed_canvas)
     finally:
         SOURCE_PATH.reset(token)
@@ -394,8 +395,8 @@ def build(source, output, title, version):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Check input paths without producing PDFs.")
-    parser.add_argument("--version", choices=("0.92", "0.94"), default="0.94",
-                        help="Manual version to generate (default: 0.94).")
+    parser.add_argument("--version", choices=("0.92", "0.94", "0.95", "0.96", "0.97", "0.98", "0.99", CURRENT_VERSION),
+                        default=CURRENT_VERSION, help=f"Manual version to generate (default: {CURRENT_VERSION}).")
     parser.add_argument("--output-dir", default="",
                         help="Optional output directory for reproducibility checks; no manifest is written.")
     parser.add_argument(
@@ -405,7 +406,7 @@ def main():
     )
     args = parser.parse_args()
     register_fonts(Path(args.font).expanduser())
-    source_dir = ROOT / "docs" if args.version == "0.94" else ROOT / "docs/archive/v0.92"
+    source_dir = ROOT / "docs" if args.version == CURRENT_VERSION else ROOT / f"docs/archive/v{args.version}"
     output_dir = Path(args.output_dir).resolve() if args.output_dir else ROOT / "docs"
     manuals = tuple(
         (

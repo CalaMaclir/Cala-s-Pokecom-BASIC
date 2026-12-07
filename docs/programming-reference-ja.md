@@ -1,5 +1,5 @@
 # Cala's Pokecom BASIC System
-## Version 0.94
+## Version 1.0
 ## Programming Reference Manual / プログラミング・リファレンスマニュアル
 
 for ClockworkPi PicoCalc  
@@ -9,13 +9,13 @@ Copyright (C) 2026 Cala Maclir
 
 ---
 
-本書はv0.94正式版の言語仕様です。Classic／Structuredの対応バッジ、例、期待結果を各項目に示します。LOAD／SAVEはProgram用REPL command、LOADIMAGE／SAVEIMAGEは画像用BASIC statement、SAVE IMAGEは互換構文です。最終実機試験の状況はRelease checklistを参照してください。
+本書はCPB v1.0の言語仕様を説明します。Classic／Structuredの対応バッジ、例、期待結果を各項目に示します。LOAD／SAVEはProgram用REPL command、LOADIMAGE／SAVEIMAGEは画像用BASIC statement、SAVE IMAGEは互換構文です。
 
 ## 1. BASIC Language Overview
 
 CPB BASICは行番号付きClassic program、行番号なしStructured program、即時実行するDirect modeを持ちます。Structured programはEditorで作成・編集します。
 
-Classic BASICはv0.93でも継続して利用できます。Structured BASICはClassicを置き換えるものではなく、用途に応じて選べる追加モードです。Structuredの編集ではTabでindent、Alt+U（Bluetooth keyboardはShift+Tabも可）でOutdent、Alt+Mで対応blockへ移動、Alt+RでEditorから直接RUNできます。詳細はSystem Manualを参照してください。
+Classic BASICとStructured BASICは、用途に応じて選択できます。Structuredの編集ではTabでindent、Alt+U（Bluetooth keyboardはShift+Tabも可）でOutdent、Alt+Mで対応blockへ移動、Alt+RでEditorから直接RUNできます。詳細はSystem Manualを参照してください。
 
 ```basic
 10 PRINT "HELLO"
@@ -37,7 +37,7 @@ Classic BASICはv0.93でも継続して利用できます。Structured BASICはC
 | decimal number | `12`、`-3.5`、`.25` |
 | hexadecimal number | `&HFF`、`&h20`。0～0x7fffffff |
 | string literal | `"TEXT"`。quoteのescape syntaxはありません |
-| identifier | 英字または`_`で開始し、英数字・`_`・`$`を続ける |
+| identifier | 英字または`_`で開始し、英数字・`_`を続け、末尾に`#`・`%`・`$`を付けられる |
 | string variable | 末尾`$`。例：`NAME$` |
 | separator | colon `:` |
 | expression separator | comma `,` |
@@ -45,7 +45,34 @@ Classic BASICはv0.93でも継続して利用できます。Structured BASICはC
 
 ## 3. Data Types、Variables、Arrays
 
-数値はsingle-precision floating pointとして扱います。文字列variableはidentifier末尾に`$`を付けます。数値と文字列を混在して演算することはできません。ただし `+` は文字列連結にも使用します。
+suffixなしの数値はSingleです。4型は同じstemで共存できます。
+
+| 型 | 名前／literal | 保存形式 | 表示精度 |
+|---|---|---|---|
+| Single | `A`, `1.25` | IEEE binary32 (`float`) | 最大7有効桁 |
+| Double | `A#`, `1.25#`, `1e100#` | IEEE binary64 (`double`) | 最大17有効桁 |
+| Integer | `A%`, `16777217%`, `-2147483648%` | signed int32 | 整数10進表記 |
+| String | `A$` | 文字列 | 文字列をそのまま表示 |
+
+### Numeric Types: range and precision
+
+| 型 | 数値範囲の目安 | 10進有効桁 | 正確な整数の範囲 |
+|---|---|---|---|
+| Single（32-bit） | 約±3.4E38 | 約7桁 | ±16,777,216 |
+| Double（64-bit） | 約±1.8E308 | 約15～16桁 | ±9,007,199,254,740,992 |
+| Integer（32-bit signed） | -2147483648 ～ 2147483647 | 全整数を正確に保持 | 左記全範囲 |
+
+浮動小数点の「正確な整数の範囲」は、その範囲のすべての整数を連続して表現できる境界です。Singleの16,777,217は16,777,216へ、Doubleの9,007,199,254,740,993は9,007,199,254,740,992へ丸められます。PRINT／STR$の最大17桁表示はDoubleの10進精度が17桁あるという意味ではなく、保存値の往復に必要な表記です。Stringは数値型ではなく、数値範囲はありません。
+
+Integer arithmeticの範囲外はINTEGER OVERFLOWとなり、符号付きC++ overflowに依存しません。Single／Double arithmeticのoverflow／underflowはIEEE浮動小数点の動作です。Integerへの変換は有限性と範囲を確認してから0方向へ切り捨てます。
+
+数値promotionは **Double > Single > Integer** です。Integer同士の`+ - * MOD`、整数除算・bit操作はIntegerを保持します。Integer同士でも`/`と`^`はSingleを返します。比較とlogical operatorの真偽値はSingleの-1／0です。
+
+Double operandが式の後半に現れる場合も式全体をDoubleとして評価します。Double代入先、Double parameter、Double RETURN、CDBLのargumentはDouble contextです。例：`A=4097:B=4097:C#=A*B-16785408`のC#は1です。Single variableへすでに保存した丸め誤差は回復しません。CSNG／CINTは明示変換の境界です。
+
+Integer literalの小数・指数表記は非対応で、範囲は-2147483648～2147483647です。Integer literalはfloatを経由せず保存します。suffixなしの大きなliteralはSingleで丸められるので、正確な整数には`%`を付けます。hex literalは0～0x7fffffffです。Integerへの代入／parameter／RETURN／READ／INPUTは有限性と範囲を確認後、0方向へ切り捨てます。範囲外・NaN／InfinityはINTEGER RANGE ERRORです。CINTとfloorを返すINTは異なります。
+
+Double数学関数はDouble context／argumentでDouble精度を使います。PRINT／STR$も精度を保持します。INPUTは指定型へ読み込み、DATAの`#`／`%`はREADまで保持します。READは数値型間の変換を許し、数値とStringの混在はREAD TYPE MISMATCHです。数値と文字列を混在して演算することはできません。ただし `+` は文字列連結にも使用します。
 
 ```basic
 10 A=12.5
@@ -55,9 +82,12 @@ Classic BASICはv0.93でも継続して利用できます。Structured BASICはC
 
 ### DIM
 
-**分類** Array Statement  
-**構文** `DIM name(size[,size])[,name(size[,size])]...`  
-**説明** 1Dまたは2D arrayを確保します。string arrayはname末尾に`$`を付けます。  
+**分類** 宣言statement
+
+**構文** `DIM name[,name...]` または `DIM name(size[,size])[,name(size[,size])]...`
+
+**説明** 4型のscalar宣言と1D／2D array確保に対応します。scalar DIMは既存値を初期化しません。array名のsuffixで要素型を指定します。
+
 **例**
 
 ```basic
@@ -68,11 +98,13 @@ Classic BASICはv0.93でも継続して利用できます。Structured BASICはC
 
 | 種類 | 合計上限 |
 |---|---:|
-| numeric array cells | 4,096 |
+| numeric array payload（全数値型共有） | 64 KiB |
+| Single / Integer only | 最大16,384 cells |
+| Double only | 最大8,192 cells |
 | string array cells | 512 |
 | string array element | 127 characters |
 
-添字とsizeは数値expressionです。Direct modeのarrayはcommand完了後にresetされます。
+添字は0から指定sizeまでです。`DIM A(9)`は10要素を確保します。添字とsizeは数値expressionです。Direct modeのarrayはcommand完了後にresetされます。
 
 ## 4. Operator Precedence
 
@@ -91,9 +123,9 @@ Classic BASICはv0.93でも継続して利用できます。Structured BASICはC
 | 9 | `XOR` |
 | 10 | `OR` |
 
-comparisonの結果はTRUE=-1、FALSE=0です。`AND` / `OR` / `NOT` は従来どおりlogical operator（0以外を真とする）です。`XOR` だけは32-bit bitwise operatorです。operandは数値でなければなりません。
+comparisonの結果はTRUE=-1、FALSE=0です。`AND` / `OR` / `NOT` はlogical operator（0以外を真とする）です。`XOR` だけは32-bit bitwise operatorです。operandは数値でなければなりません。
 
-### 整数除算・ビット演算（v0.93）
+### 整数除算・ビット演算
 
 | operator | 例 | 結果・意味 |
 |---|---|---|
@@ -106,7 +138,7 @@ comparisonの結果はTRUE=-1、FALSE=0です。`AND` / `OR` / `NOT` は従来�
 
 整数化後の除数が0なら`DIVISION BY ZERO`、`-2147483648\-1`は`INTEGER OVERFLOW`です。shift countも同じ変換を適用し、整数化後が0～31でなければ`SHIFT COUNT ERROR`です。左シフト結果とXOR結果はtwo's-complementのsigned int32として解釈します。右シフトのcount=0は元の値です。
 
-**保存精度の制限：** 数値stack・variable・arrayは引き続き`BasicNumber=float`です。整数演算結果もfloatへ戻ります。整数をすべて厳密に保持できる範囲は`|value| <= 2^24`（16,777,216）で、それを超えると低位ビットが失われる場合があります。例えば`16777216 XOR 1`はfloat保存時に16777216に戻ります。結果が2^31へ丸められた場合、次の整数演算では`INTEGER RANGE ERROR`になります。真のINTEGER型や`A%`はありません。
+**保存精度：** Singleのvariable／arrayは32-bit floatとして保存します。`A%`とInteger arrayはint32を直接保存し、`16777217%`や`2147483647%`も厳密です。Doubleはdoubleを直接保存します。Integer同士の加減乗算、単項negation、ABS、左shift、FOR incrementの範囲外はINTEGER OVERFLOWです。Singleの左shiftは32-bit wrapを保持します。Integer MODは整数剰余、Single／Double MODはfmodです。
 
 Classic / Structured / Direct modeで同じ意味です。`2+10\3*4`は14、`1+2<<3`は24、`1<<2+1`は8です。
 
@@ -140,7 +172,7 @@ Classic / Structured / Direct modeで同じ意味です。`2+10\3*4`は14、`1+2
 
 **分類** Input Statement  
 **構文** `INPUT ["prompt";] variable`  
-**説明** consoleから1個のscalar variableを読み込みます。variableの型に従って数値または文字列へ変換します。  
+**説明** consoleから1個のscalar variableを読み込みます。variableの型に従って数値または文字列へ変換します。文字列入力はSystem → Input SettingsのProgram Input Modeで始まり、Ctrl+Spaceでかな漢字入力を切り替えます。数値入力はEnglishです。Editorの入力設定と、Englishで始まる新しいBASICプロンプトから独立しています。
 **例** `INPUT "NAME";N$`
 
 ## 6. Conditional and Loops
@@ -281,11 +313,9 @@ physical keyboardとBluetooth HID keyboardはCPBの共通input code体系へ変�
 | PLAYING | `PLAYING()` | PLAYがactiveなら真 |
 | POINT | `POINT(x,y)` | graphics pixelがnon-blackなら真 |
 
-**v0.93 Compatibility Change:** LOG(x) changed from natural logarithm to base-10 logarithm. Use LN(x) for the previous LOG(x) behavior.
+`LOG`は底10の常用対数、`LN`は自然対数です。
 
-v0.92以前の`LOG`は自然対数です。v0.93以降は`LOG`が常用対数、`LN`が自然対数です。旧programで自然対数を計算していた`Y=LOG(X)`は`Y=LN(X)`へ変更してください。公開済みv0.92 PDFはその版の仕様のままです。
-
-`LOG` / `LN`のx<=0、`ASIN` / `ACOS`の範囲外、これらの関数や`ATAN2`への非finite入力は`DOMAIN ERROR`です。`ATN(x)`は従来どおり1引数arctangentです。`ATAN2(0,0)`は0となります（signed zeroは標準atan2に従います）。
+`LOG` / `LN`のx<=0、`ASIN` / `ACOS`の範囲外、これらの関数や`ATAN2`への非finite入力は`DOMAIN ERROR`です。`ATN(x)`は1引数arctangentです。`ATAN2(0,0)`は0となります（signed zeroは標準atan2に従います）。
 
 functionを式として使用する場合、zero-argument function以外はparenthesesが必要です。
 
@@ -335,9 +365,9 @@ physical LCDは320×320 pixelです。virtual coordinateは`SCREEN`で定義し�
 | FLUSH | `FLUSH` | graphics bufferをLCDへ反映 |
 | GLOCATE | `GLOCATE x,y` | graphics text cursorを設定 |
 | GPRINT | `GPRINT expression[,expression...]` | graphics textを描く |
-| LOADIMAGE | `LOADIMAGE filename$[,x,y]` | 24-bit BMP読込（v0.94 Stage 3） |
+| LOADIMAGE | `LOADIMAGE filename$[,x,y]` | 24-bit BMP読込 |
 | SAVEIMAGE | `SAVEIMAGE filename$[,x1,y1,x2,y2]` | BMP保存・正式構文 |
-| SAVE IMAGE | `SAVE IMAGE filename$[,x1,y1,x2,y2]` | SAVEIMAGEの旧互換構文 |
+| SAVE IMAGE | `SAVE IMAGE filename$[,x1,y1,x2,y2]` | SAVEIMAGEの互換構文 |
 
 COLORのRGB componentは0～255、COLORHSVのhはdegree、s/vは0～1です。PAINTはfill対象が確定しない場合、または領域が大きい場合に時間を要します。
 
@@ -511,19 +541,29 @@ BREAKはPLAY/WAVを停止します。END、STOP、通常のruntime error後もba
 | MENU | `MENU` | Control Centerを開く |
 | HELP | `HELP` | command概要 |
 
-プログラムファイルはpromptの`LOAD`／`SAVE`で扱い、画像ファイルはBASICの`LOADIMAGE`／`SAVEIMAGE`で扱います。画像命令はprogram内でもpromptでも同じ構文を使えます。`SAVE IMAGE`は画像保存の旧互換構文です。`EDIT`はprogram内には記述できません。
+プログラムファイルはpromptの`LOAD`／`SAVE`で扱い、画像ファイルはBASICの`LOADIMAGE`／`SAVEIMAGE`で扱います。画像命令はprogram内でもpromptでも同じ構文を使えます。`SAVE IMAGE`は画像保存の互換構文です。`EDIT`はprogram内には記述できません。
 
-### v0.92 storage / compile behavior
+数値配列はSingle・Double・Integerを合計したpayloadで64 KiB、文字列配列は別枠で64 KiBを共有します。必要量だけ内部SRAMへ確保し、ERASEとRUN終了で解放します。単一型だけならSingle／Integerは16,384要素、Doubleは8,192要素、Stringは512要素です。添字は0始まりなので、例えばIntegerの最大単一次元は `DIM A%(16383)` です。2次元は両次元の要素数の積で計算します。実際の空きSRAMによっては上限前にOUT OF MEMORYになります。PSRAMへ配列を逃がしません。
+
+### Execution Engine: VM / Native
+
+Control Center → Program → Execution Engineで、次回のstored-program RUNをVMまたはNativeに設定します。Classic／Structuredの言語モードとは独立です。初期値はVMで、設定の保存に成功すると再起動後も保持します。Direct入力とPROFILEはVMを使います。
+
+Nativeは整数・Singleの演算や配列処理を生成コードで実行します。Doubleや型変換などは共通の処理を呼び出します。SDファイル命令はVMで処理し、次に生成済みの命令があればNativeを再開します。
+
+生成コードは内部SRAMに確保し、上限は64 KiBです。全体を生成できない場合はループを優先します。RUN結果が `Engine: Hybrid` のときはVMと生成コードの両方を使用しています。`[IL]` は実行経路別の命令数、`Compiled` は生成コードの入口数です。実行方式とメモリ制約は[システムマニュアル](system-manual-ja.md)を参照してください。
+
+### Program Storageとcompile
 
 Stored programの初回`RUN`ではsourceをcompileし、PSRAMが利用できる場合はCompiled Program cacheへ保存します。同じsourceを再度`RUN`するとcacheを復元して内部SRAMのexecution workspaceへ展開します。VMはPSRAM上のopcodeを直接実行しません。sourceを編集、LOAD、NEW、storage mode切替した場合はrevisionが変化し、古いcacheは再利用されません。
 
-Direct scalar stateもPSRAMへ保存できますが、Direct statement実行時は内部SRAM working copyへ復元して処理します。これらは言語仕様を変更せず、runtime memory使用量と再compile overheadを改善する実装です。
+Direct scalar stateもPSRAMへ保存できますが、Direct statement実行時は内部SRAM working copyへ復元して処理します。
 
 ## 17. Runtime Limits and Errors
 
-v0.94では、従来のerror messageを保持し、Compile Error／Runtime Error、ClassicのBASIC行番号またはStructuredのsource row、取得可能な該当source本文を追加表示します。source previewは最大191文字で、省略を明示します。FUNCTION内部では関数名と呼出元row／depthを表示します。信頼できるcolumnと数値error codeは現行engineから取得できないため表示しません。
+Error表示にはCompile Error／Runtime Errorの種別、message、ClassicのBASIC行番号またはStructuredのsource row、取得可能な該当source本文を含みます。source previewは最大191文字で、省略を明示します。FUNCTION内部では関数名と呼出元row／depthを表示します。信頼できるcolumnと数値error codeは現行engineから取得できないため表示しません。
 
-RUN失敗後もREPLへ戻ります。`EDIT`で変更していないerror rowへ移動し、`DIAGNOSTICS`でboot session内のLast Errorを確認できます。Last Errorは次の失敗で置換され、成功やBREAKでは残ります。BASICのsource／mode／filenameが変わった場合や保存元がなくなった場合、古い位置へは移動しません。SUBは現行言語では未対応です。GOSUBの呼出履歴は今回のFUNCTION traceに含みません。
+RUN失敗後もREPLへ戻ります。`EDIT`で変更していないerror rowへ移動し、`DIAGNOSTICS`でboot session内のLast Errorを確認できます。Last Errorは次の失敗で置換され、成功やBREAKでは残ります。BASICのsource／mode／filenameが変わった場合や保存元がなくなった場合、古い位置へは移動しません。SUBは現行言語では未対応です。GOSUBの呼出履歴はFUNCTION traceに含みません。
 
 | resource | limit |
 |---|---:|
@@ -535,7 +575,9 @@ RUN失敗後もREPLへ戻ります。`EDIT`で変更していないerror rowへ�
 | DO nesting | 16 |
 | SELECT CASE nesting（Structured） | 16 |
 | DATA items / program | 4,096（number/string pool制約も適用） |
-| numeric array cells | 4,096 |
+| numeric array payload（全数値型共有） | 64 KiB |
+| Single / Integer only | 最大16,384 cells |
+| Double only | 最大8,192 cells |
 | string array cells | 512 |
 | string array element | 127 characters |
 | MML per voice | 384 characters |
@@ -556,23 +598,13 @@ RUN失敗後もREPLへ戻ります。`EDIT`で変更していないerror rowへ�
 
 ## 18. Quick Reference
 
-### Statements（alphabetical）
-
-v0.93 Stage 3C～3E追加：`DATA`、`READ`、`RESTORE`（Classic / Structuredのstored program）、`EXIT FOR`、`EXIT DO`、`SELECT CASE`、`CASE`、`CASE ELSE`、`END SELECT`（Structured専用）。
-
-`BEEP`、`BOX`、`CIRCLE`、`CLS`、`COLOR`、`COLORHSV`、`DIM`、`DO`、`END`、`FLUSH`、`FOR`、`GDEF`、`GLOCATE`、`GOSUB`、`GOTO`、`GPALETTE`、`GPRINT`、`I2C SCAN`、`I2CWRITE`、`IF`、`INPUT`、`LET`、`LINE`、`LOADIMAGE`、`LOCATE`、`LOOP`、`NEXT`、`ON ... GOSUB`、`ON ... GOTO`、`PAINT`、`PAUSE`、`PLAY`、`PRINT`、`PSET`、`RANDOMIZE`、`REM`、`RETURN`、`SAVE IMAGE`、`SAVEIMAGE`、`SCREEN`、`SLEEP`、`STOP`、`WAVPAUSE`、`WAVPLAY`、`WAVRESUME`、`WAVSTOP`、`WEND`、`WHILE`
-
-### Functions（alphabetical）
-
-`ABS`、`ACOS`、`ASC`、`ASIN`、`ATAN2`、`ATN`、`CHR$`、`CLAMP`、`COS`、`DEG`、`EXP`、`I2CREAD`、`INKEY`、`INSTR`、`INT`、`LEFT$`、`LEN`、`LN`、`LOG`、`MAX`、`MID$`、`MIN`、`PI`、`PLAYING`、`POINT`、`RAD`、`RND`、`RNDI`、`RIGHT$`、`SGN`、`SIN`、`SPC`、`SQR`、`STR$`、`STRING$`、`TRIM$`、`LTRIM$`、`RTRIM$`、`REPLACE$`、`SPACE$`、`DATE$`、`TIME$`、`TAB`、`TAN`、`TIMER`、`VAL`
-
-実行可能なより大きいsampleはrepositoryの `examples/` を参照してください。
+命令・関数・演算子・REPL commandの一覧は第23章「Quick Reference（alphabetical）」を参照してください。実行例は各命令の個別リファレンスと`examples/`にあります。
 
 ## 19. Structured BASIC
 
-LOADは空行を除く全行に番号があればClassic、全行に番号がなければStructuredと判定します。混在はMIXED SOURCE MODEで拒否し、現在sourceを保持します。空／空行だけのfileは現在sessionのmodeを保持します。Structured保存は行番号を付けず、空行・indent・本文を保持します（改行はLF）。LISTも番号なしです。StructuredではGOTO、GOSUB、ON GOTO/GOSUBを使用できません。Direct mode、Classicの番号入力／分岐／RETURNは従来どおりです。
+LOADは空行を除く全行に番号があればClassic、全行に番号がなければStructuredと判定します。混在はMIXED SOURCE MODEで拒否し、現在sourceを保持します。空／空行だけのfileは現在sessionのmodeを保持します。Structured保存は行番号を付けず、空行・indent・本文を保持します（改行はLF）。LISTも番号なしです。StructuredではGOTO、GOSUB、ON GOTO/GOSUBを使用できません。Direct modeは即時実行できます。Classicでは番号入力による編集、行番号への分岐、GOSUBからのRETURNを利用できます。
 
-THEN直後が行末なら複数行IFです。statementが続けば従来のsingle-line IFです。
+THEN直後が行末なら複数行IFです。statementが続けばsingle-line IFです。
 
 ```basic
 SCORE=75
@@ -602,7 +634,7 @@ FOR J=1 TO 3
 NEXT J
 ```
 
-EXIT DOは対象DOの内側で作られたFOR frameをすべて破棄します。FUNCTION内から呼出し元のFOR frameを終了することはできません。上の例ではI=3でDOを抜け、後続のFORが1、2、3を表示します。Classicは従来のGOTO等を使用してください。
+EXIT DOは対象DOの内側で作られたFOR frameをすべて破棄します。FUNCTION内から呼出し元のFOR frameを終了することはできません。上の例ではI=3でDOを抜け、後続のFORが1、2、3を表示します。ClassicはGOTO等を使用してください。
 
 ### SELECT CASE / CASE / CASE ELSE / END SELECT（Structured専用）
 
@@ -639,9 +671,9 @@ END FUNCTION
 PRINT WRAP$("CPB")
 ```
 
-FUNCTIONはStructured top-levelだけに置けます。定義より前から呼べます。definition bodyはmain実行で飛び越します。名前末尾$は文字列返値、その他は数値返値です。parameterも同じ型規則で値渡しです。括弧はzero-argument呼出しにも必要です。argument数／型とRETURN expressionの型はcompile時に検査します。
+FUNCTIONはStructured top-levelだけに置けます。定義より前から呼べます。definition bodyはmain実行で飛び越します。名前末尾で返値型を指定します（通常名Single、# Double、% Integer、$ String）。parameterも同じ型規則で値渡しです。括弧はzero-argument呼出しにも必要です。argument数／型とRETURN expressionの型はcompile時に検査します。
 
-数値localの初期値は0、文字列localは空です。parameter、代入先、未宣言の参照は関数localとなり、関数ごと／呼出しごとに独立します。同名globalを暗黙に参照しません。
+数値localの初期値は0、文字列localは空です。OPTION EXPLICITを指定していない場合、parameter、代入先、未宣言の参照は関数localとなり、関数ごと／呼出しごとに独立します。同名globalを暗黙に参照しません。
 
 ```basic
 SCORE=0
@@ -657,7 +689,7 @@ PRINT SCORE
 
 GLOBALはFUNCTION body先頭の実行statementより前に宣言し、read/write両方へ適用します。複数名はGLOBAL SCORE,NAME$のようにcommaで区切ります。commentと空行は実行statementではありません。parameter/localとGLOBALの同名は拒否します。関数内arrayは非対応です。
 
-RETURN expressionはFUNCTION内専用です。数値／文字列の型は一致させてください。RETURNなし、expressionなしはcompile errorです。RETURNを通らずEND FUNCTIONに到達するとFUNCTION RETURN MISSINGになります。Classic RETURNはGOSUBから戻る既存動作を維持します。
+RETURN expressionはFUNCTION内専用です。数値／文字列の型は一致させてください。RETURNなし、expressionなしはcompile errorです。RETURNを通らずEND FUNCTIONに到達するとFUNCTION RETURN MISSINGになります。Classic RETURNはGOSUBから戻ります。
 
 関数名はcase-insensitiveで、FとF$は同一base nameです。duplicate、builtinとのbase-name衝突、同base-name scalarとの曖昧性は拒否します。Structured identifierは最大16文字です。
 
@@ -682,12 +714,12 @@ END FUNCTION
 PRINT FACT(5)
 ```
 
-期待値は120です。Structured errorはAT ROWを表示し、関数内ではIN FUNCTION、CALLED FROM ROWとDEPTHも表示します。ROWはsource中の位置であり、BASICの分岐行番号ではありません。Classic errorのIN 行番号は従来どおりです。
+期待値は120です。Structured errorはAT ROWを表示し、関数内ではIN FUNCTION、CALLED FROM ROWとDEPTHも表示します。ROWはsource中の位置であり、BASICの分岐行番号ではありません。Classic errorはINに続けてBASIC行番号を表示します。
 
 
 ## 20. 実装上限と非対応構文
 
-| 項目 | v0.93の制限 |
+| 項目 | 制限 |
 |---|---|
 | IL命令 | 1,536 slots |
 | literal string pool | 6,144 bytes |
@@ -698,7 +730,7 @@ PRINT FACT(5)
 
 ソース容量内でもIL／pool上限に達する場合があります。BAS保存はLF改行です。パスはSDルート相対で区切りを含め79文字です。PSRAMなしではEditor履歴を利用できません。
 
-FUNCTION内のlocal配列、GLOBAL配列アクセス、SUB、labels、STATIC、optional parameter、overload、moduleは非対応です。INPUT強化、BASIC File I/O、TRACE／Debuggerは将来候補です。OTAとBASICネイティブコンパイラは含みません。
+FUNCTION内のlocal配列、GLOBAL配列アクセス、SUB、labels、STATIC、optional parameter、overload、moduleは非対応です。TRACE／Debuggerには対応していません。BASIC File I/OはSD上のCSV／text fileを扱います。Native実行方式は以下のとおりです。
 
 ## 21. DATA / READ / RESTORE（Classic / Structured）
 
@@ -715,17 +747,17 @@ stored program内で、program全体に1本のDATA streamを定義します。DA
 
 ClassicではBASIC行番号順、Structuredでは論理source row順に全DATAを収集します。DATAには実行時opcodeがなく、IFの不成立やloopの未実行に影響されません。StructuredのDATAはprogram scopeに限り、FUNCTION内部には書けません。program scopeのIF／loop内に置かれた定義もsource順に収集します。
 
-`READ A,B,C$`は順にitemを読み、数値variableには数値、文字列variableには文字列だけを代入します。暗黙変換はしません。型不一致は`READ TYPE MISMATCH`、item不足は`OUT OF DATA`です。既存DIMした1次元／2次元配列への`READ A(I),B$(I,J)`を利用できます。FUNCTIONではscalar local、GLOBAL宣言済みscalarへREADできますが、FUNCTION内配列は既存仕様どおり非対応です。cursorは関数間でもprogram全体で共有します。
+`READ A,B,C$`は順にitemを読み、数値variableには数値、文字列variableには文字列だけを代入します。数値型間は代入先の型へ変換し、数値と文字列の相互変換はしません。型不一致は`READ TYPE MISMATCH`、item不足は`OUT OF DATA`です。既存DIMした1次元／2次元配列への`READ A(I),B$(I,J)`を利用できます。FUNCTIONではscalar local、GLOBAL宣言済みscalarへREADできますが、FUNCTION内配列は非対応です。cursorは関数間でもprogram全体で共有します。
 
 `RESTORE`は引数なしで先頭へ戻します。`RESTORE 1000`、label、function指定はsyntax errorです。RUNごとに先頭から開始し、repeated RUN、cache-hit RUN、BREAK／runtime error後のRUNでも同じです。READ成功時だけcursorを進め、実行時cursorはcacheへ保存しません。
 
 DATA／READ／RESTOREはDirect modeでは`DATA/READ/RESTORE REQUIRE STORED PROGRAM`です。前回RUNしたstreamへの接続やcursorの共有は行いません。DATA item上限は4096で、既存number pool 1536／string pool 6144 bytesの上限とSRAM容量も適用されます。tableは1 itemあたり2 bytesのdynamic allocationで、DATAなしなら0 bytesです。
 
-v0.93は引き続きVMでBASICを実行します。FUNCTION有無に応じたVM内部C++実装の選択と融合命令で処理を改善しています。single precisionと丸め規則を維持し、新local数値helperではFMA contractionを禁止しています。PROFILE COUNTは機構確認用、通常速度はPROFILE OFFで測定してください。RUNの表示時間はVM実行で、compile-onlyやcache-onlyの時間を示しません。
+BASICはVMまたはNativeで実行します。Single／Double／Integerは、それぞれの精度と丸め規則に従って評価します。PROFILE COUNTは機構確認用、通常速度はPROFILE OFFで測定してください。RUNの表示時間は実際のEngineの実行時間で、compile-onlyやcache-onlyの時間を示しません。
 
 ## 22. Statement / Function / REPL 個別リファレンス
 
-この章は、実装から確認したv0.93の言語要素を、検索しやすい独立entryとしてまとめたものです。各枠の「対応」はstored programで利用できることを示します。REPL commandの「共通」は、どちらのprogram modeを編集中でも`BASIC>` promptから利用できることを示します。Direct modeの例外は本文に記します。
+この章は言語要素を、検索しやすい独立entryとしてまとめたものです。各枠の「対応」はstored programで利用できることを示します。REPL commandの「共通」は、どちらのprogram modeを編集中でも`BASIC>` promptから利用できることを示します。Direct modeの例外は本文に記します。
 
 ### Assignment / LET
 
@@ -767,11 +799,18 @@ PRINT "SET=";T
 
 Structured例です。入力した値が`SET=`に続いて表示されます。Direct modeでも利用できます。
 
+数値はEnglish入力、文字列はControl Center → System → Input Settings → Program Input ModeのEnglish／Hiragana／Katakana／Kana Kanjiで始まります。Editor Input Modeとは独立です。文字列INPUTのCtrl+SpaceはEnglishからKana Kanjiへ、かなモードからEnglishへ切り替え、その専用設定へ反映します。数値INPUTではEnglishを維持します。Kana KanjiのSpaceで単語候補を表示し、未確定中のF1〜F5はひらがな／カタカナ／半角カタカナ／全角元ローマ字／半角元ローマ字へ切り替えます。候補のEnterは確定だけを行い、独立した次のEnterが回答送信です。完了・取消・BREAK・Runtime Error後の新しいBASIC promptはEnglishで始まり、必要ならCtrl+Spaceで日本語を使えます。辞書配置、送り仮名変換の範囲と失敗時の読み保護は[日本語表示と入力](#日本語表示と入力)を参照してください。
+
+文字列INPUTには、保存されたProgram Input Modeで最初のキーを押す前から入力専用の案内を表示します。未確定入力がない間は `F1 EN/KANA F6 HIRA/KATA`（F6は本体Shift+F1）、未確定入力・候補選択中は `F1 HIRA F2 KATA F3 H-KANA F4 F-ALPHA F5 H-ALPHA` です。Ctrl+Space、確定・取消、候補の開閉に追従し、候補選択中は入力カーソルを隠します。数値INPUTと英語固定dialogにはかな用の案内を出しません。
+
+通常のFunction Key Barを非表示にしている場合や図形描画後も、文字列INPUTの間だけ下端8pxを予約します。通常バーの設定を変えず、入力開始位置が下端にある場合は通常のスクロールで位置を確保します。終了・取消・BREAK・errorでは候補を閉じて保存領域の所有権とカーソルを戻し、通常バーの表示設定へ復帰します。実行が続く間はQuick Loadを新しく描画・実行せず、BASICプロンプトへ戻ってからREPLが通常案内を管理します。
+
+
 ### DIM
 
 > **対応モード:** Classic=対応 / Structured=対応
 
-**分類:** 配列statement。**構文:** `DIM name(size[,size])[,name(...)]...`。1Dまたは2D配列を確保します。
+**分類:** 宣言statement。**構文:** `DIM name[,name...]` または `DIM name(size[,size])[,name(...)]...`。4型のscalar宣言、1D/2D配列確保に対応します。scalar DIMは宣言のみで既存値を初期化しません。
 
 ```basic
 10 DIM SAMPLE(9)
@@ -1058,7 +1097,7 @@ END SELECT
 
 > **対応モード:** Classic=非対応 / Structured=対応
 
-**分類:** user function定義。**構文:** `FUNCTION name([parameters])`。数値functionは通常名、文字列functionは末尾`$`です。
+**分類:** user function定義。**構文:** `FUNCTION name([parameters])`。functionとparameterの型は名前末尾で指定します（通常名Single、`#` Double、`%` Integer、`$` String）。
 
 ```basic
 PRINT SQUARE(12)
@@ -1182,7 +1221,7 @@ PRINT A;B
 
 > **対応モード:** Classic=対応 / Structured=対応
 
-**分類:** program停止。v0.93ではENDと同じHALTとして扱います。
+**分類:** program停止。ENDと同じくprogramを終了します。
 
 ```basic
 PRINT "BEFORE"
@@ -1435,7 +1474,7 @@ indexed-color PCG用paletteを設定します。indexは1～255です。
 
 > **対応モード:** Classic=対応 / Structured=対応
 
-**分類:** 画像用BASIC statement（v0.94 Stage 3）。
+**分類:** 画像用BASIC statement。
 
 **Syntax:** `LOADIMAGE filename$[,x,y]`
 
@@ -1447,7 +1486,7 @@ indexed-color PCG用paletteを設定します。indexは1～255です。
 
 **Coordinate behavior:** 320×320 LCDの範囲からはみ出す部分をclippingします。負の座標も許可します。全体が画面外なら描画しませんが、formatとfile sizeは検証します。`SCREEN`の仮想座標変換・拡大縮小は画像I/Oには適用しません。`SAVEIMAGE`の保存領域と同じ物理pixelです。
 
-**File paths:** 画像I/Oは共通FilesystemのSD root基準です。`images/PHOTO.BMP`と`/images/PHOTO.BMP`は同じfileです。Filesで表示中のdirectory、loaded programのdirectoryを暗黙のcurrent directoryとして使いません。path全体は拡張子込み79文字まで、空白を含む名前も利用できます。`.`／`..`、重複separator、backslashは共通ルールで拒否します。`.bmp`等の大文字小文字を問わず拡張子を認識し、末尾が`.BMP`以外なら従来どおり`.BMP`を補完します。`PHOTO.PNG`は`PHOTO.PNG.BMP`となるため、未対応形式の検査では実際に開くfile名に注意してください。Internal storageはprogram用RAM領域であり、画像fileの保存先にはなりません。
+**File paths:** 画像I/Oは共通FilesystemのSD root基準です。`images/PHOTO.BMP`と`/images/PHOTO.BMP`は同じfileです。Filesで表示中のdirectory、loaded programのdirectoryを暗黙のcurrent directoryとして使いません。path全体は拡張子込み79文字まで、空白を含む名前も利用できます。`.`／`..`、重複separator、backslashは共通ルールで拒否します。`.bmp`等の大文字小文字を問わず拡張子を認識し、末尾が`.BMP`以外なら`.BMP`を補完します。`PHOTO.PNG`は`PHOTO.PNG.BMP`となるため、未対応形式の検査では実際に開くfile名に注意してください。Internal storageはprogram用RAM領域であり、画像fileの保存先にはなりません。
 
 **Error behavior:** missing fileは`IMAGE FILE NOT FOUND`、短いheaderは`INVALID BMP HEADER`、signature不一致は`UNSUPPORTED IMAGE FORMAT`、非対応BMPは`UNSUPPORTED BMP FORMAT`、dimension／offset／size不正は`INVALID BMP SIZE`、payload不足は`TRUNCATED BMP`、seek／read失敗は`IMAGE READ ERROR`です。argumentの不足／型違いは`LOADIMAGE: ARGUMENT COUNT`／`FILENAME REQUIRED`／`BAD COORDINATE`です。SD未使用・USB Host所有・Storage busyは既存storage errorを返します。headerと全payloadの長さを最初の描画前に検証します。実際の読込中にSDが外れた場合等は、すでに描画した部分が残る場合があります。
 
@@ -1479,9 +1518,9 @@ LOADIMAGE "PHOTO.BMP", 0, 0
 
 **Description:** 現在のLCDの表示内容（text/statusを含む）をSDへ24-bit uncompressed、bottom-up BMPで保存します。既存fileは上書きします。filenameの補完、SD root基準のpath、storage ownershipは`LOADIMAGE`と同じです。空白・directory・先頭`/`のpathは共通Filesystemで扱います。
 
-**Compatibility:** `SAVEIMAGE`が正式・推奨構文です。`SAVE IMAGE`は旧互換構文として引き続き使え、compile時に同じstatement（GSAVE）へ正規化します。保存本体は共通で、実行時warningはありません。program保存はREPLの`SAVE`を使います。
+**Compatibility:** `SAVEIMAGE`が正式・推奨構文です。`SAVE IMAGE`は互換構文として使え、compile時に同じstatement（GSAVE）へ正規化します。保存本体は共通で、実行時warningはありません。program保存はREPLの`SAVE`を使います。
 
-**Error behavior:** 引数の数、filename型、領域の型／範囲の異常は`SAVEIMAGE: ARGUMENT COUNT`／`FILENAME REQUIRED`／`BAD REGION`です。file open失敗は`CANNOT OPEN FILE`、書込／LCD読出し／close失敗は`SCREENSHOT WRITE ERROR`です。失敗した場合は不完全なfileが残る場合があります（従来の上書き動作）。
+**Error behavior:** 引数の数、filename型、領域の型／範囲の異常は`SAVEIMAGE: ARGUMENT COUNT`／`FILENAME REQUIRED`／`BAD REGION`です。file open失敗は`CANNOT OPEN FILE`、書込／LCD読出し／close失敗は`SCREENSHOT WRITE ERROR`です。失敗した場合は不完全なfileが残る場合があります。
 
 **Example（Structured / round-trip）:**
 
@@ -1691,6 +1730,8 @@ file playbackを停止します。
 
 期待結果は`8`です。
 
+UTF-8ではbyte数ではなくUnicode code point数を使用します。位置は1-originです。
+
 ### CHR$
 
 > **対応モード:** Classic=対応 / Structured=対応
@@ -1727,6 +1768,8 @@ file playbackを停止します。
 
 期待結果は`PICO`です。
 
+UTF-8ではbyte数ではなくUnicode code point数を使用します。位置は1-originです。
+
 ### RIGHT$
 
 > **対応モード:** Classic=対応 / Structured=対応
@@ -1738,6 +1781,8 @@ file playbackを停止します。
 ```
 
 期待結果は`CALC`です。
+
+UTF-8ではbyte数ではなくUnicode code point数を使用します。位置は1-originです。
 
 ### MID$
 
@@ -1751,6 +1796,8 @@ file playbackを停止します。
 
 期待結果は`CALC`です。
 
+UTF-8ではbyte数ではなくUnicode code point数を使用します。位置は1-originです。
+
 ### INSTR
 
 > **対応モード:** Classic=対応 / Structured=対応
@@ -1762,6 +1809,8 @@ file playbackを停止します。
 ```
 
 部分文字列の位置を返します。見つからない場合は0です。
+
+UTF-8ではbyte数ではなくUnicode code point数を使用します。位置は1-originです。
 
 ### STRING$
 
@@ -1894,7 +1943,7 @@ pseudo-random numberを返します。再現性が必要なら先にseedを指�
 10 PRINT LOG(1000)
 ```
 
-期待結果は3です。v0.92以前のLOGは自然対数でした。旧programの`Y=LOG(X)`が自然対数目的ならv0.93では`Y=LN(X)`へ変更してください。
+期待結果は3です。
 
 ### LN
 
@@ -1906,7 +1955,7 @@ pseudo-random numberを返します。再現性が必要なら先にseedを指�
 10 PRINT LN(EXP(1))
 ```
 
-期待結果は丸め誤差を除き1です。v0.92のLOG相当です。
+期待結果は丸め誤差を除き1です。
 
 ### ASIN
 
@@ -2120,7 +2169,7 @@ pixelがnon-blackなら真を返します。
 BASIC> EDIT
 ```
 
-current programをFull-Screen Editorで開きます。空promptのAlt+Eも同じです。v0.94では、直近のCompile／Runtime Errorとsourceが一致する場合、該当Classic行番号／Structured rowへ移動します。変更済み、Direct実行、sourceなし、保存元削除済みの場合は通常位置で開きます。
+current programをFull-Screen Editorで開きます。空promptのAlt+Eも同じです。EditorではHOME（本体Shift+Tab）／Alt+Cでメニューを開き、Display、Input Mode、Dictionary、Save、Save As、Gotoを操作します。未確定がないときF1はSave（未命名ならSave As）、Shift+F1（F6）はひらがな／カタカナ、Ctrl+Aは行頭移動です。Ctrl+SpaceはEnglishからKana Kanjiへ、かなモードからEnglishへ直接切り替えます。未確定中はShiftなしF1〜F5で文字種を切り替えます。Input Mode → Kana Kanjiを選び、Spaceで候補、Enterで確定します。Editor Input Modeは再入場時にも保持し、Program Input Modeと独立です。Editor終了後の新しいBASIC promptはEnglishで開始し、そのpromptのCtrl+Space切替はEditor設定を変更しません。直近のCompile／Runtime Errorとsourceが一致する場合、該当Classic行番号／Structured rowへ移動します。変更済み、Direct実行、sourceなし、保存元削除済みの場合は通常位置で開きます。
 
 ### LIST
 
@@ -2219,7 +2268,7 @@ current sourceをSDへ保存します。BASIC statementの`SAVE IMAGE`とは別�
 BASIC> FILES "GAMES"
 ```
 
-指定directoryのBASIC programを一覧表示します。
+指定directoryのBASIC programを一覧表示します。HOME（本体Shift+Tab）／Alt+Cで一覧上の操作メニューを開きます。SDルートへ戻るにはGo to Rootを選びます。Escでメニューを閉じるとdirectory、選択、scrollを復元し、既存のLoad／Run／EditやQuick Load登録shortcutも利用できます。
 
 ### DIR
 
@@ -2408,7 +2457,7 @@ Control Centerを開きます。空promptのHOMEまたはAlt+Cも同じです。
 
 > **対応モード:** Classic=共通 / Structured=共通
 
-**分類:** REPL command（BASIC statement不可）。**構文:** `DIAGNOSTICS`。v0.94で追加。
+**分類:** REPL command（BASIC statement不可）。**構文:** `DIAGNOSTICS`。
 
 ```text
 BASIC> DIAGNOSTICS
@@ -2428,9 +2477,9 @@ BASIC> HELP
 
 主要commandとshortcutの概要をconsoleへ表示します。
 
-## 22.1. v0.94 日時・文字列関数
+## 22.1. 日時・文字列関数
 
-新しい関数はClassic / Structured / Directで同じparserとVMを使用します。従来の文字列変数の保存長制限は維持されます。
+日時・文字列関数はClassic / Structured / Directで利用できます。文字列の保存長制限は他の文字列操作と共通です。
 
 ### DATE$
 
@@ -2440,7 +2489,7 @@ BASIC> HELP
 **Syntax:** `DATE$()`  
 **Parameters:** なし  
 **Return value:** YYYY-MM-DD形式の10文字  
-**Description:** 既存RTC / software clockの日付を読みます。NTP接続は開始しません。括弧が必須で、括弧なしのDATE$変数は従来どおり使えます。
+**Description:** 既存RTC / software clockの日付を読みます。NTP接続は開始しません。括弧が必須で、括弧なしのDATE$変数は使えます。
 
 **Example:**
 
@@ -2458,7 +2507,7 @@ BASIC> HELP
 **Syntax:** `TIME$()`  
 **Parameters:** なし  
 **Return value:** HH:MM:SS形式の8文字、24時間制  
-**Description:** DATE$()と同じ時計と設定済みtimezoneを使い、再変換しません。括弧なしのTIME$変数は従来どおり使えます。
+**Description:** DATE$()と同じ時計と設定済みtimezoneを使い、再変換しません。括弧なしのTIME$変数は使えます。
 
 **Example:**
 
@@ -2558,7 +2607,7 @@ BASIC> HELP
 
 **Error behavior:** 引数数はARGUMENT COUNT、型はTYPE MISMATCH、負数・非有限値・192以上はBAD COUNT。
 
-## 22.2. v0.94 共通REPL commands
+## 22.2. 共通REPL commands
 
 INFO / LASTERRORはClassic / Structured共通です。Programを変更せず、REPLから現在の状態や記録済みerrorを確認します。以下のcommandを保存済みBASIC source内のstatementとして使うことはできません。
 
@@ -2600,20 +2649,532 @@ BASIC> LASTERROR
 **Error behavior:** 記録がなければNo error recorded.。snapshot用memoryを確保できなければOUT OF MEMORY。programと記録を変更しません。
 
 
+
+## 22.3. Formatting, Arrays, Declarations, File I/O
+
+pictureは`0.00`固定小数、`###.##`最小幅、`000`zero fill、`+0.00`符号、`#,##0`3桁group、`0.000E+00`/`0.000E-00`指数です。小数0..17桁、整数欄1..32桁。桁あふれは幅を拡張して表示し値を切りません。丸めはC libraryのround-to-nearest（tie-to-even）に従います。user pictureをprintf formatとして実行しません。String保存上限は既存127bytesです。
+
+### PRINT USING
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `PRINT USING picture$; value[,value...]`
+
+**Description:** 数値をpictureで整形します。semicolonは連続表示、commaは既存14桁tab stop。末尾semicolonは改行抑制（末尾commaは改行）。
+
+**Example (Structured):**
+
+```basic
+PRINT USING "0.00";1.25#
+```
+
+**Expected:** 1.25。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** BAD FORMAT / TYPE MISMATCH / NONFINITE FORMAT VALUE。
+
+### FORMAT$
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `FORMAT$(number,picture$)`
+
+**Description:** Single/Double/Integerから整形Stringを返します。Doubleは15桁以上を保持します。
+
+**Example (Structured):**
+
+```basic
+PRINT FORMAT$(3.141592653589793#,"0.000000000000000")
+```
+
+**Expected:** 3.141592653589793。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** BAD FORMAT / TYPE MISMATCH / NONFINITE FORMAT VALUE。
+
+### REDIM
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `REDIM name(size[,size])[,name(...)]...`
+
+**Description:** 4型の配列を再確保し全要素を0/空文字にします。既存値は破棄。未定義arrayも確保できます。PRESERVEは非対応。
+
+**Example (Structured):**
+
+```basic
+DIM A#(10)
+A#(1)=9#
+REDIM A#(20)
+PRINT A#(1);":";UBOUND(A#)
+```
+
+**Expected:** 0:20。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** BAD DIMENSION / ARRAY MEMORY FULL / OUT OF MEMORY。
+
+### ERASE
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `ERASE name[,name...]`
+
+**Description:** 4型配列を解放し未定義へ戻します。対象arrayの領域を解放し、共有budgetへ返します。再DIM可能。
+
+**Example (Structured):**
+
+```basic
+DIM A%(2)
+ERASE A%
+DIM A%(1)
+PRINT A%(0)
+```
+
+**Expected:** 0。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** UNDEF'D ARRAY。
+
+### LBOUND
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `LBOUND(array[,dimension])`
+
+**Description:** 1D/2D arrayの下限0を返します。dimension省略=1、有効範囲1..array次元数。
+
+**Example (Structured):**
+
+```basic
+DIM A(10)
+PRINT LBOUND(A)
+```
+
+**Expected:** 0。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** UNDEF'D ARRAY / BAD DIMENSION NUMBER。
+
+### UBOUND
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `UBOUND(array[,dimension])`
+
+**Description:** 上限indexを返します。DIM A(10)は0..10の11要素です。
+
+**Example (Structured):**
+
+```basic
+DIM A#(2,3)
+PRINT UBOUND(A#,2)
+```
+
+**Expected:** 3。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** UNDEF'D ARRAY / BAD DIMENSION NUMBER。
+
+### CONST
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `CONST name=constant-expression`
+
+**Description:** stored programで4型の定数を宣言。literal、先行CONST、定数演算と純粋数学/変換を利用できます。runtime variable・RND・TIMER・user FUNCTIONは不可。代入・INPUT・READ・FOR対象はcompile error。FUNCTION内CONSTはそのscopeのみ。
+
+**Example (Structured):**
+
+```basic
+CONST PI#=3.141592653589793#
+CONST TITLE$="HEL"+"LO"
+PRINT TITLE$;":";PI#
+```
+
+**Expected:** HELLO:3.141592653589793。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** CONST IS READ ONLY / CONST REQUIRES CONSTANT EXPRESSION / DUPLICATE CONST。
+
+### OPTION EXPLICIT
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `OPTION EXPLICIT`
+
+**Description:** stored programの最初のstatementに記述し未宣言variableをcompile errorにします。DIM scalar/array、CONST、FUNCTION parameter、LOCALが宣言。scalarとarrayは別宣言。GLOBALは先行global scalar宣言が必要。Direct非対応。
+
+**Example (Structured):**
+
+```basic
+OPTION EXPLICIT
+DIM TOTAL%
+TOTAL%=16777217%
+PRINT TOTAL%
+```
+
+**Expected:** 16777217。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** UNDECLARED VARIABLE / MUST BE FIRST。
+
+### OPEN
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `OPEN filename$ FOR INPUT|OUTPUT|APPEND AS #number`
+
+**Description:** SD root基準の共通正規化path。同時4本、#1..#4。INPUT=read、OUTPUT=置換、APPEND=追記。稼働中programや予約/staging fileは保護。重複path/handleを拒否。OUTPUTはSafeFileWriterでCLOSE/正常終了時commit。
+
+**Example (Structured):**
+
+```basic
+OPEN "DATA.CSV" FOR OUTPUT AS #1
+PRINT #1,42%
+CLOSE #1
+```
+
+**Expected:** DATA.CSVへ42を保存。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** BAD FILE NUMBER / FILE ALREADY OPEN / BAD OR PROTECTED FILENAME / FILE NOT FOUND / SD CARD OWNED BY USB HOST / STORAGE BUSY / SD OPEN ERROR。
+
+### CLOSE
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `CLOSE #number / CLOSE`
+
+**Description:** 指定handle、または全handleを閉じます。正常終了でも自動CLOSE。BREAK/errorはOUTPUTをabortし元fileを保護。APPENDは書込済み部分をrollbackしません。Direct成功時はhandleを保持し、CLOSE/CLEAR/NEW/LOAD/RUN/errorで解放。
+
+**Example (Structured):**
+
+```basic
+OPEN "DATA.CSV" FOR OUTPUT AS #1
+PRINT #1,42%
+CLOSE
+```
+
+**Expected:** 全handle解放。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** FILE NOT OPEN / SD WRITE ERROR / SD READ ERROR。
+
+### PRINT #
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `PRINT #number,value[,value...]`
+
+**Description:** 1行のCSVを保存。数値はSingle9桁、Double17桁、Integer10進。Stringは常にquoteし内側quoteを二重化。comma/spaceを保持。最大8fields、1record2063bytes。改行入りStringは不可。console PRINTとseparator意味が異なります。
+
+**Example (Structured):**
+
+```basic
+OPEN "DATA.CSV" FOR OUTPUT AS #1
+PRINT #1,16777217%,"A,B"
+CLOSE
+```
+
+**Expected:** 16777217,"A,B" を1行保存。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** FILE NOT OPEN FOR OUTPUT / FILE FIELD LIMIT / FILE LINE TOO LONG / MULTILINE CSV NOT SUPPORTED / SD WRITE ERROR。
+
+### INPUT #
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `INPUT #number,variable[,variable...]`
+
+**Description:** 1physical recordをscalarへ読みます。4型を直接parse、Double/IntegerをSingle経由にしません。quoted spaces/escaped quoteを保持、unquoted外側spaceをtrim。最大8fields、各String127bytes。field数は完全一致。後続fieldでerrorの場合、先行variableへの代入は残ります。
+
+**Example (Structured):**
+
+```basic
+OPEN "DATA.CSV" FOR INPUT AS #1
+INPUT #1,I%,S$
+PRINT I%;":";S$
+CLOSE
+```
+
+**Expected:** 上のPRINT #例から16777217:A,B。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** FILE NOT OPEN FOR INPUT / MALFORMED CSV / MALFORMED NUMERIC INPUT / INTEGER RANGE ERROR / FILE FIELD COUNT MISMATCH / INPUT PAST END OF FILE。
+
+### LINE INPUT #
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `LINE INPUT #number,string-variable`
+
+**Description:** CSV decodeせず1行をStringへ保存。CR/LFは取り除きます。最大127bytes。NUL/過長lineはerror。
+
+**Example (Structured):**
+
+```basic
+OPEN "DATA.CSV" FOR INPUT AS #1
+LINE INPUT #1,S$
+PRINT S$
+CLOSE
+```
+
+**Expected:** 元のCSV行を表示。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** LINE INPUT REQUIRES STRING / FILE FIELD TOO LONG / INPUT PAST END OF FILE。
+
+### EOF
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**Syntax:** `EOF(number)`
+
+**Description:** INPUT fileの終端でBASIC真-1、それ以外0。1byte peekして戻すため未読dataを消費しません。
+
+**Example (Structured):**
+
+```basic
+OPEN "DATA.CSV" FOR INPUT AS #1
+PRINT EOF(1)
+CLOSE
+```
+
+**Expected:** nonempty fileなら0。Classicでは各行へ行番号を付けます。
+
+**Error behavior:** FILE NOT OPEN FOR INPUT / BAD FILE NUMBER / SD READ ERROR。
+
+## Error Handling / Unicode Console
+
+内部encodingはUTF-8です。`LEN`、`LEFT$`、`RIGHT$`、`MID$`、`INSTR`はUnicode code point単位で、位置は1-originです。結合文字・絵文字の結合sequenceはgraphemeとしてまとめません。保存容量、source行本文、runtime stringの容量はbyte単位です。runtime stringは終端を含む128 bytes（本文127 bytes）、UTF-8は途中で切らず格納します。不正sequenceは原byteを保持し、文字操作では不正byteを1文字、表示ではreplacement placeholderとして安全に処理します。
+
+`ASC`はASCIIおよび単独8bit byte用途を維持します。UTF-8の複数byte文字には`ASC REQUIRES 8BIT CHARACTER`（ERR=5）です。`CHR$`は従来の整数下位8bitを1byteにします。128〜255はUnicode文字encodingではありません。
+
+## 日本語表示と入力
+
+| 表示mode | ASCII | unsupported Unicode | 行幅 |
+|---|---|---|---|
+| LEGACY | 5×7 glyph / 6×8 cell | 1 code pointに1 dummy glyph | 53 cell |
+| TEXT16 | 8×16 built-in cell | SDの16×16日本語glyph、未収録はplaceholder | 半角40 / 全角20 |
+
+Status Areaは従来の24pixel、Function Key Barは8pixelを保ちます。両方有効なTEXT16 runtime本文は18行です。起動時のbannerは本文の先頭行から表示します。幅判定はASCIIとU+FF61〜U+FF9F=半角、その他の非ASCII=全角です。SDの `/CPB/FONTS/SHINOGO16.CPF` を用いて日本語を表示します。Control Center → DisplayでRuntime／Editorの表示modeとフォントを設定できます。PSRAM FULL cacheは通常描画でSDを使わず、PSRAMなしではSRAM LRUとSDを使います。フォント未配置／未収録字形はplaceholderです。Line Editor／Full-Screen Editorは文字単位の移動・削除・検索・wrapに対応し、LOAD／SAVEでUTF-8を保持します。半角ｶﾞは2 code points／2 columns、ガは1 code point／2 columnsです。結合文字単位の編集は未対応です。
+
+ローマ字かな入力とSD辞書の単語単位かな漢字変換はEditor、文字列keyboard INPUT、Ctrl+Spaceで切り替えたBASIC promptで利用できます。Control Center → System → Input SettingsのEditor Input ModeとProgram Input Modeは独立で、English／Hiragana／Katakana／Kana Kanjiを選びます。新しいBASIC promptはEnglishで開始し、数値INPUTもEnglishです。Ctrl+SpaceはEnglishからKana Kanjiへ、かなモードからEnglishへ切り替えます。promptの切替は入力sessionだけの状態で、保存済みEditor／Program Input設定を変更しません。Editor／文字列INPUTでは変更をそれぞれの設定へ反映します。
+
+Editor／INPUT終了、END／STOP、BREAK、Runtime Error、Files／設定終了後も、新しいpromptへ直ちにASCII commandを入力できます。日本語source、UTF-8文字列、保存／読込、historyとSerialの完成UTF-8を置換しません。LINE INPUT #はSD読込で、keyboard入力ではありません。Ctrl+Spaceを未確定中に押すとmodeは切り替わりますが、自動確定せず、読み・元ローマ字・文字種Formを保持し、候補からは読みへ戻ります。Englishで次のASCII文字を入力すると、保持した読みとその文字を容量確認後にまとめて挿入します。Kana Kanjiへ戻すだけなら読みを再変換できます。同じ押下のrepeatで反転を繰り返しません。数値INPUTとEnglish専用dialogでは日本語へ切り替えません。
+
+未確定中のShiftなしF1〜F5はひらがな／カタカナ／半角カタカナ／全角元ローマ字／半角元ローマ字です。BASIC promptでは、かなモードまたは未確定入力がある間にEditorと同じ文字種function案内を表示し、F1〜F10のQuick Loadを実行しません。Englishかつ未確定入力がない状態へ戻すと通常のQuick Load案内へ戻ります。未確定表示と候補窓は表示modeを変えずに重ね、候補選択中はpromptの点滅cursorを消します。Kana KanjiのSpaceで候補、Enterで確定し、入力欄の終了は独立した次のEnterです。候補Escで読みへ戻し、次の独立したEscで未確定を取り消します。取消・候補移動・文字種変更だけでは本文／dirtyを変更しません。完成文字列のUTF-8 byte容量を事前検査して一括挿入し、容量不足や辞書失敗時は読みと元の本文を保持します。
+
+標準Mは `/CPB/DICT/SKK_M.CPD`、任意の追加Lは `/CPB/DICT/SKK_L.CPD` へ配置し、EditorメニューのDictionaryまたはSystem → Input Settings → Dictionaryで主辞書を選びます。送り仮名付き変換には更新した辞書が必要で、旧CPBDICT v1の送りなし変換は利用できます。`taberu`／`kaku`／`yomu`をSpace変換すると「食べる」／「書く」／「読む」も選べます。読み全体の完全一致を先に、その後は語幹の長い順、同じkeyは原辞書順で候補を並べ、完成文字列の重複を除きます。
+
+起動後の入力待ちに選択辞書だけを小分けに先行準備します。未完了なら初回変換で途中の検証を引き継ぎ、明示的な辞書選択では全fileを検証します。標準M／LのSHA-256がfirmwareの照合値と一致した場合は配布時の構造検証結果を利用し、旧辞書・自作辞書・一致しない辞書はCRCと全構造を検証します。Dictionary windowは検証段階と百分率を表示し、Escで取り消せます。初回変換に残った検証も `DICTIONARY CHECK` 窓に表示し、Escで読みへ戻れます。取消や失敗では元の選択と読みを保持し、検証完了後だけ新しい辞書を適用します。
+
+送りありkeyで得た語幹へ入力の送り仮名をそのまま連結する単語変換です。境界候補により意図しない活用形が候補に混じる場合があります。厳密なSKK送り仮名block照合、完全な活用解析、文脈解析、連文節変換、学習、ユーザー辞書／単語登録は行いません。完成候補は最大192 UTF-8 bytes、候補pageは8件です。語幹＋送り仮名が上限を越える候補は全体を除外し、切り詰めて確定しません。1検索の候補参照が4,096件を越える場合は変換を中止して読みを保持します。未完成のローマ字suffixがある間は送りあり候補を追加しません。
+
+### ON ERROR GOTO
+
+> **対応モード:** Classic=対応 / Structured=非対応
+
+**分類:** runtime error trap。**構文:** `ON ERROR GOTO line` / `ON ERROR GOTO 0`。stored Classic program用でDirect modeは非対応です。0でtrapを解除します。handler内の再errorは同じhandlerで再捕捉せず、従来のruntime error表示で終了します。BREAK、END、STOPはtrapしません。内部IL不整合は復帰せず終了します。
+
+```basic
+10 ON ERROR GOTO 100
+20 A=1/0
+30 PRINT "CONTINUE"
+40 END
+100 PRINT ERR;":";ERL
+110 RESUME NEXT
+```
+
+期待結果は`11:20`、`CONTINUE`です。
+
+### RESUME
+
+> **対応モード:** Classic=対応 / Structured=非対応
+
+**構文:** `RESUME` / `RESUME NEXT` / `RESUME line`。error発生文を再実行、次のstatementへ進む、指定行へ進む、の順です。同一行のcolon区切りもstatementとして扱います。expression stack、FOR、GOSUB深度をerror発生前へ戻します。handler外は`RESUME WITHOUT ERROR`（ERR=20）です。解除後のRESUMEも無効です。
+
+```basic
+10 ON ERROR GOTO 100
+20 A=1/B
+30 PRINT A
+40 END
+100 B=2
+110 RESUME
+```
+
+期待結果は`0.5`です。
+
+### TRY
+
+> **対応モード:** Classic=非対応 / Structured=対応
+
+**構文:** `TRY` / `CATCH` / `END TRY`。共通runtime error基盤で最内側の未処理TRYが捕捉します。nested TRY、FUNCTION、recursionから外側への伝播に対応します。最大16の実行中TRYです。FUNCTIONは最大16呼出深度です。正常終了はCATCHを飛ばします。FINALLY、CATCH条件、SUBは非対応です。
+
+```basic
+TRY
+    A=1/0
+CATCH
+    PRINT ERR
+END TRY
+PRINT "CONTINUE"
+```
+
+期待結果は`11`、`CONTINUE`です。
+
+### CATCH
+
+> **対応モード:** Classic=非対応 / Structured=対応
+
+**構文:** `CATCH`。TRYごとに1つ必要です。CATCH内でのerrorは外側のTRYへ伝播し、外側がなければruntime errorで終了します。ERRは最新error、ERLは0です。診断内部にはphysical source row、PC、FUNCTION traceを保持します。
+
+```basic
+TRY
+    PRINT SQR(-1)
+CATCH
+    PRINT ERR
+END TRY
+```
+
+期待結果は`5`です。
+
+### END TRY
+
+> **対応モード:** Classic=非対応 / Structured=対応
+
+**構文:** `END TRY`。TRY scopeを閉じます。RETURN／EXIT FOR／EXIT DOでscopeを離れる場合もhandlerを解放します。END／STOP／BREAK／unhandled errorでRUN-local handlerを破棄します。
+
+```basic
+TRY
+    PRINT "OK"
+CATCH
+    PRINT "ERROR"
+END TRY
+```
+
+期待結果は`OK`です。
+
+### ERR
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**分類:** zero-argument numeric function。**構文:** `ERR` / `ERR()`。各RUNの初期値は0、捕捉後は最新error codeを保持します。message本文は既存の診断と同じです。
+
+| Code | 意味 |
+|---|---|
+| 0 | errorなし |
+| 1 | その他のruntime error |
+| 4 | OUT OF DATA |
+| 5 | domain / invalid string argument / Unicode ASC |
+| 6 | numeric / stack overflow |
+| 7 | out of memory / array capacity |
+| 9 | subscript / array dimension |
+| 11 | division by zero |
+| 13 | type mismatch |
+| 20 | RESUME WITHOUT ERROR |
+| 52 | file / CSV error |
+| 255 | 内部IL不整合（捕捉しない） |
+
+```basic
+10 PRINT ERR
+```
+
+期待結果は`0`です。番号は安定した分類です。分類されていない追加エラーは1を使用します。
+
+### ERL
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**分類:** zero-argument numeric function。**構文:** `ERL` / `ERL()`。Classicのerror source行番号を返します。Structuredおよびerrorなしは0です。内部source rowと公開Classic行番号を混同しません。
+
+```basic
+10 ON ERROR GOTO 100
+20 A=1/0
+30 END
+100 PRINT ERL
+110 RESUME NEXT
+```
+
+期待結果は`20`です。
+
+### SCREENMODE
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+**分類:** Runtime Console表示命令。**構文:** `SCREENMODE LEGACY` / `SCREENMODE TEXT16`。mode指定は可読keywordです。同じmodeへの指定でも本文をclearし、HOMEへ戻ります。MODE変更はRuntime Consoleだけに適用し、Editor／Control Center設定と恒久設定を変更しません。REPLのRUN／Direct終了、END／STOP／BREAK／unhandled error後は最後の表示modeと出力を保持します。Control CenterのRuntime Screen Modeは次のRUN開始時に適用します。未設定の既定値はLEGACYです。
+
+```basic
+10 SCREENMODE LEGACY
+20 PRINT "ABC日本語"
+30 SCREENMODE TEXT16
+40 PRINT "ABC日本語"
+50 PAUSE
+60 END
+```
+
+LCDのTEXT16はSDのCPFフォントから日本語を16×16で表示します。フォント未配置／未収録字形は16×16 placeholderです。LEGACYは各Unicode文字を6×8 placeholderで表示します。Serialは元UTF-8 byteを出力します。PAUSEで表示を確認し、キーで終了しても最後のTEXT16表示と出力を残して次のpromptへ戻ります。表示modeの同値再設定による消去と、明示的なSCREENMODE命令のclear動作は別です。
+
 ## 23. Quick Reference（alphabetical）
 
 ### Statements
 
-`Assignment / LET`、`BEEP`、`Block IF / ELSEIF / ELSE / END IF`、`BOX`、`CASE`、`CASE ELSE`、`CIRCLE`、`CLS statement`、`COLOR`、`COLORHSV`、`DATA`、`DIM`、`DO / LOOP`、`END`、`END FUNCTION`、`END SELECT`、`EXIT DO`、`EXIT FOR`、`FLUSH`、`FOR / NEXT`、`FUNCTION`、`GDEF`、`GLOBAL`、`GLOCATE`、`GOSUB`、`GOTO`、`GPALETTE`、`GPRINT`、`I2C SCAN`、`I2CWRITE`、`INPUT`、`LINE`、`LOADIMAGE`、`LOCATE`、`ON ... GOSUB`、`ON ... GOTO`、`PAINT`、`PAUSE`、`PLAY`、`PRINT`、`PSET`、`RANDOMIZE`、`READ`、`REM / apostrophe comment`、`RESTORE`、`RETURN - Classic GOSUB return`、`RETURN expression - Structured FUNCTION return`、`SAVEIMAGE / SAVE IMAGE`、`SCREEN`、`SELECT CASE`、`Single-line IF`、`SLEEP`、`STOP`、`WAVPAUSE`、`WAVPLAY`、`WAVRESUME`、`WAVSTOP`、`WHILE / WEND`
+`Assignment / LET`、`BEEP`、`Block IF / ELSEIF / ELSE / END IF`、`BOX`、`CASE`、`CASE ELSE`、`CIRCLE`、`CLOSE`、`CLS statement`、`COLOR`、`COLORHSV`、`CONST`、`DATA`、`DIM`、`DO / LOOP`、`END`、`END FUNCTION`、`END SELECT`、`ERASE`、`EXIT DO`、`EXIT FOR`、`FLUSH`、`FOR / NEXT`、`FUNCTION`、`GDEF`、`GLOBAL`、`GLOCATE`、`GOSUB`、`GOTO`、`GPALETTE`、`GPRINT`、`I2C SCAN`、`I2CWRITE`、`INPUT`、`INPUT #`、`LINE`、`LINE INPUT #`、`LOADIMAGE`、`LOCAL`、`LOCATE`、`ON ... GOSUB`、`ON ... GOTO`、`OPEN`、`OPTION EXPLICIT`、`PAINT`、`PAUSE`、`PLAY`、`PRINT`、`PRINT #`、`PRINT USING`、`PSET`、`RANDOMIZE`、`READ`、`REDIM`、`REM / apostrophe comment`、`RESTORE`、`RETURN - Classic GOSUB return`、`RETURN expression - Structured FUNCTION return`、`SAVEIMAGE / SAVE IMAGE`、`SCREEN`、`SELECT CASE`、`Single-line IF`、`SLEEP`、`STOP`、`WAVPAUSE`、`WAVPLAY`、`WAVRESUME`、`WAVSTOP`、`WHILE / WEND`
 
 ### Functions
 
-`ABS`、`ACOS`、`ASC`、`ASIN`、`ATAN2`、`ATN`、`CHR$`、`CLAMP`、`COS`、`DEG`、`EXP`、`I2CREAD`、`INKEY`、`INSTR`、`INT`、`LEFT$`、`LEN`、`LN`、`LOG`、`MAX`、`MID$`、`MIN`、`PI`、`PLAYING`、`POINT`、`RAD`、`RND`、`RNDI`、`RIGHT$`、`SGN`、`SIN`、`SPC`、`SQR`、`STR$`、`STRING$`、`TRIM$`、`LTRIM$`、`RTRIM$`、`REPLACE$`、`SPACE$`、`DATE$`、`TIME$`、`TAB`、`TAN`、`TIMER`、`VAL`
+`ABS`、`ACOS`、`ASC`、`ASIN`、`ATAN2`、`ATN`、`CDBL`、`CHR$`、`CINT`、`CLAMP`、`COS`、`CSNG`、`DATE$`、`DEG`、`EOF`、`EXP`、`FORMAT$`、`I2CREAD`、`INKEY`、`INSTR`、`INT`、`LBOUND`、`LEFT$`、`LEN`、`LN`、`LOG`、`LTRIM$`、`MAX`、`MID$`、`MIN`、`PI`、`PLAYING`、`POINT`、`RAD`、`REPLACE$`、`RIGHT$`、`RND`、`RNDI`、`RTRIM$`、`SGN`、`SIN`、`SPACE$`、`SPC`、`SQR`、`STR$`、`STRING$`、`TAB`、`TAN`、`TIME$`、`TIMER`、`TRIM$`、`UBOUND`、`VAL`
 
 ### Operators
 
-算術: `+`、`-`、`*`、`/`、`^`、`MOD`、整数除算`\`。shift／bit: `<<`、`>>`、`XOR`。比較: `=`、`<>`、`<`、`<=`、`>`、`>=`。logical: `NOT`、`AND`、`OR`。v0.93追加operatorの例は「Operators \\, <<, >>, XOR」を参照してください。
+算術: `+`、`-`、`*`、`/`、`^`、`MOD`、整数除算`\`。shift／bit: `<<`、`>>`、`XOR`。比較: `=`、`<>`、`<`、`<=`、`>`、`>=`。logical: `NOT`、`AND`、`OR`。整数除算・ビット演算の例は「Operators \\, <<, >>, XOR」を参照してください。
 
 ### REPL commands
 
 `CLEAR`、`CLS command`、`CONSOLE`、`DATE`、`DATETIME`、`DIAGNOSTICS`、`DIR`、`EDIT`、`FILES`、`HELP`、`INFO`、`LASTERROR`、`LIST`、`LOAD`、`MENU`、`NEW`、`PROFILE`、`RUN`、`SAVE command`、`SCREENSHOT`、`SD`、`SERIAL`、`STANDBY`、`TIME`、`XRECV`、`XSEND`、`YRECV`、`YSEND`
+
+## 24. 型変換・local宣言
+
+### LOCAL
+
+> **対応モード:** Classic=非対応 / Structured=対応
+
+**構文:** `LOCAL name[,name...]`。FUNCTION body先頭、実行statementより前に置きます。suffixで各local型を指定します。初期値は数値0／空文字列。parameter／GLOBALと同名、配列、initializerは非対応です。
+
+```basic
+FUNCTION BUMP%(N%)
+LOCAL X%,D#
+X%=N%+1%
+D#=1#/3#
+RETURN X%
+END FUNCTION
+PRINT BUMP%(16777217%)
+```
+
+期待結果は16777218です。
+
+### CDBL
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+`CDBL(expression)`はDoubleへ変換します。argument式もDouble contextで評価します。
+
+```basic
+10 PRINT CDBL(1/3)
+```
+
+期待結果は0.33333333333333331です。
+
+### CSNG
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+`CSNG(expression)`はSingleへ変換し、binary32へ丸めます。
+
+```basic
+10 PRINT CSNG(1#/3#)
+```
+
+期待結果は0.3333333です。
+
+### CINT
+
+> **対応モード:** Classic=対応 / Structured=対応
+
+`CINT(expression)`は有限性とint32範囲を確認して0方向へ切り捨てます。INT(-1.9#)は-2、CINT(-1.9#)は-1です。
+
+```basic
+10 PRINT CINT(-1.9#)
+```
+
+期待結果は-1です。
+
+Error / Consoleの参照項目は `ON ERROR GOTO`、`RESUME`、`TRY`、`CATCH`、`END TRY`、`ERR`、`ERL`、`SCREENMODE` です。

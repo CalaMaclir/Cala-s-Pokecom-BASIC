@@ -93,6 +93,37 @@ void serial_put_string_raw(const char* text);
 bool terminal_console_enabled();
 void begin_command_input();
 void end_command_input();
+// A modal input overlay owns this gate while it covers the insertion point.
+// get_char() must honor it on initial display, blink and wakeup alike.
+inline bool command_input_cursor_enabled = true;
+struct InputPrefixOverlay {
+    void (*hide)(int,int)=nullptr;
+    void (*restore)()=nullptr;
+};
+inline InputPrefixOverlay input_prefix_overlay{};
+inline void (*erase_input_cursor)()=nullptr;
+// Transport captures modifiers together with the returned event. Host fixtures
+// without a transport retain their existing shift provider.
+inline int command_event_shift = -1;
+// Bound by the LCD platform, independent of a REPL instance and of the normal
+// function bar. A ProgramText session owns begin/end; repaint is read-only.
+struct InputFooter {
+    bool (*begin)()=nullptr;
+    void (*draw)(const char*)=nullptr;
+    void (*end)()=nullptr;
+    void (*clear_normal_for_execution)()=nullptr;
+};
+inline InputFooter input_footer{};
+inline unsigned program_execution_depth=0;
+struct ProgramExecutionLease {
+    ProgramExecutionLease() {
+        if(++program_execution_depth==1 && input_footer.clear_normal_for_execution)
+            input_footer.clear_normal_for_execution();
+    }
+    ~ProgramExecutionLease() { --program_execution_depth; }
+    ProgramExecutionLease(const ProgramExecutionLease&)=delete;
+    ProgramExecutionLease& operator=(const ProgramExecutionLease&)=delete;
+};
 
 void set_console_mode(ConsoleMode mode);
 ConsoleMode get_console_mode();
@@ -126,6 +157,22 @@ void draw_text_row(
     const char* text,
     std::uint32_t foreground,
     std::uint32_t background
+);
+// Draw a UI row on the 6x8 grid independently of the source console font.
+void draw_legacy_text_row(
+    int row,
+    const char* text,
+    std::uint32_t foreground,
+    std::uint32_t background
+);
+// Transient legacy-font overlay primitives, clipped to a pixel rectangle.
+// They never change console mode, cursor, or source text shadow. The owner
+// restores its view after dismissing the overlay; affected row caches are
+// invalidated so submitting the same source redraws it correctly.
+void fill_legacy_rect(int x, int y, int width, int height, std::uint32_t rgb);
+void draw_legacy_text_rect(
+    int x, int y, int width, int height, const char* text,
+    std::uint32_t foreground, std::uint32_t background
 );
 void draw_text_span(
     int row,
@@ -161,6 +208,7 @@ struct InternalKeyboardDiagnostics {
 InternalKeyboardDiagnostics get_internal_keyboard_diagnostics(bool query_bios = true);
 bool caps_lock_enabled();
 bool shift_held();
+inline bool last_key_shift() { return command_event_shift<0 ? shift_held() : command_event_shift!=0; }
 bool get_datetime(DateTime& value);
 bool set_datetime(const DateTime& value);
 bool hardware_rtc_available();
@@ -170,6 +218,8 @@ bool get_lcd_backlight(std::uint8_t& value);
 
 int get_char();
 int get_char_timeout(std::uint32_t milliseconds);
+// Poll each input source and service callback once; never wait or sleep.
+int poll_char();
 // Metadata for the last command key. Serial terminals do not carry release/repeat events.
 bool last_key_repeat();
 RuntimeKeyResult poll_runtime_key();
@@ -189,6 +239,8 @@ int text_rows();
 void set_cursor_visible(bool visible);
 void set_cursor_position(int column, int row);
 void scroll_text_rows(int rows);
+// Optional bounded raster move; unbound hosts and unsupported modes redraw.
+inline bool (*shift_text16_rows)(int rows)=nullptr;
 void collect_navigation_burst(
     int key,
     NavigationStepCallback callback,

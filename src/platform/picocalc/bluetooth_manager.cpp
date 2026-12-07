@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "bluetooth_hid_ble_keyboard.hpp"
+#include "bluetooth_files.hpp"
 #include "bluetooth_hid_keyboard.hpp"
 #include "btstack.h"
 #include "pico/cyw43_arch.h"
@@ -17,6 +18,7 @@ constexpr std::uint32_t kClassOfDevice = 0x001f00;
 
 bool stack_initialized = false;
 bool bluetooth_enabled = false;
+bool file_session = false;
 char error_text[96] = "OFF";
 char error_snapshot[96] = "OFF";
 btstack_packet_callback_registration_t hci_events = {};
@@ -52,7 +54,9 @@ void packet_handler(
 
     case HCI_EVENT_USER_CONFIRMATION_REQUEST:
         hci_event_user_confirmation_request_get_bd_addr(packet, address);
-        if (!bluetooth_hid::handle_user_confirmation_request_locked(
+        if (!bluetooth_files::handle_confirmation_locked(address,
+                hci_event_user_confirmation_request_get_numeric_value(packet)) &&
+            !bluetooth_hid::handle_user_confirmation_request_locked(
                 address,
                 hci_event_user_confirmation_request_get_numeric_value(
                     packet))) {
@@ -72,6 +76,7 @@ void setup_stack_locked() {
     sdp_init();
     bluetooth_hid::stack_init_locked();
     bluetooth_hid_ble::stack_init_locked();
+    bluetooth_files::stack_init_locked();
     hci_events.callback = packet_handler;
     hci_add_event_handler(&hci_events);
     gap_set_class_of_device(kClassOfDevice);
@@ -112,6 +117,10 @@ bool enable() {
 
 void disable() {
     if (!bluetooth_enabled) return;
+    if (bluetooth_files::active()) {
+        bluetooth_files::cancel("BLUETOOTH DISABLED / SLEEP");
+        bluetooth_files::finish();
+    }
     if (!wireless::initialized()) {
         bluetooth_enabled = false;
         set_error("OFF");
@@ -119,6 +128,7 @@ void disable() {
     }
 
     cyw43_arch_lwip_begin();
+    bluetooth_files::on_bluetooth_disabled_locked();
     bluetooth_hid_ble::on_bluetooth_disabled_locked();
     bluetooth_hid::on_bluetooth_disabled_locked();
     gap_set_bondable_mode(0);
@@ -150,18 +160,22 @@ void service() {
     cyw43_arch_lwip_end();
 }
 
-bool keyboard_pairing_available_locked() { return bluetooth_enabled; }
+void claim_file_session(bool claimed) { file_session = claimed; }
 
-bool keyboard_reconnect_available_locked() { return bluetooth_enabled; }
+bool keyboard_pairing_available_locked() { return bluetooth_enabled && !file_session; }
+
+bool keyboard_reconnect_available_locked() { return bluetooth_enabled && !file_session; }
 
 void restore_idle_classic_security_locked() {
+    if (file_session) return;
+    gap_set_class_of_device(kClassOfDevice);
     gap_set_bondable_mode(0);
     gap_ssp_set_io_capability(SSP_IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
     gap_ssp_set_authentication_requirement(
         SSP_IO_AUTHREQ_MITM_PROTECTION_NOT_REQUIRED_GENERAL_BONDING);
 }
 
-std::size_t paired_devices(PairedDeviceInfo* output, std::size_t capacity) {
+std::size_t paired_devices(PairedDeviceInfo* output, std::size_t capacity, bool connected_only) {
     if (!output || capacity == 0 || !wireless::initialized() ||
         !bluetooth_enabled) {
         return 0;
@@ -184,22 +198,24 @@ std::size_t paired_devices(PairedDeviceInfo* output, std::size_t capacity) {
                gap_link_key_iterator_get_next(&iterator, address, key, &type)) {
             bluetooth::DeviceRecord record = {};
             if (!bluetooth::lookup_device(address, record) ||
-                record.profile != bluetooth::Profile::HidKeyboard) {
+                (record.profile != bluetooth::Profile::HidKeyboard &&
+                 record.profile != bluetooth::Profile::FilePush)) {
                 continue;
             }
+            if(connected_only && !bluetooth_hid::connected_to_locked(address)) continue;
             auto& item = output[count++];
             item = PairedDeviceInfo{};
             std::memcpy(item.address, address, sizeof(item.address));
             std::snprintf(item.name, sizeof(item.name), "%s", record.name);
             item.link_key_type = static_cast<std::uint8_t>(type);
-            item.profile = bluetooth::Profile::HidKeyboard;
+            item.profile = record.profile;
             item.connected = bluetooth_hid::connected_to_locked(address);
         }
         gap_link_key_iterator_done(&iterator);
     }
 
     count += bluetooth_hid_ble::paired_devices_locked(
-        output + count, capacity - count);
+        output + count, capacity - count, connected_only);
     cyw43_arch_lwip_end();
     return count;
 }
@@ -209,11 +225,13 @@ bool forget_paired_device(const std::uint8_t address[6]) {
     cyw43_arch_lwip_begin();
     bluetooth::DeviceRecord record = {};
     if (!bluetooth::lookup_device(address, record) ||
-        record.profile != bluetooth::Profile::HidKeyboard) {
-        set_error("NO PAIRED CLASSIC KEYBOARD");
+        (record.profile != bluetooth::Profile::HidKeyboard &&
+                 record.profile != bluetooth::Profile::FilePush)) {
+        set_error("NO PAIRED CLASSIC DEVICE");
         cyw43_arch_lwip_end();
         return false;
     }
+    if (file_session) { cyw43_arch_lwip_end(); return false; }
     bluetooth_hid::disconnect_address_locked(address);
     bd_addr_t classic_address = {};
     std::memcpy(classic_address, address, sizeof(classic_address));
@@ -227,12 +245,13 @@ bool forget_paired_device(const std::uint8_t address[6]) {
 bool forget_paired_devices() {
     if (!wireless::initialized() || !bluetooth_enabled) return false;
     cyw43_arch_lwip_begin();
+    if (file_session) { cyw43_arch_lwip_end(); return false; }
     bluetooth_hid::disconnect_address_locked(nullptr);
     bluetooth_hid_ble::forget_all_bonds_locked();
     gap_delete_all_link_keys();
     const bool result = bluetooth::clear_devices();
     restore_idle_classic_security_locked();
-    set_error(result ? "KEYBOARD PAIRINGS CLEARED" : "PAIRING CLEAR FAILED");
+    set_error(result ? "BLUETOOTH PAIRINGS CLEARED" : "PAIRING CLEAR FAILED");
     cyw43_arch_lwip_end();
     return result;
 }

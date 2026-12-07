@@ -4,8 +4,12 @@
 #include <cstdint>
 
 #include "editor_model.hpp"
+#include "console_layout.hpp"
 #include "psram_editor_history.hpp"
 #include "program_store.hpp"
+#include "kana_ime.hpp"
+#include "popup_menu.hpp"
+#include "dictionary_preferences.hpp"
 
 namespace rmb {
 
@@ -74,7 +78,7 @@ public:
 
 private:
     static constexpr int kColumns = 53;
-    static constexpr int kBodyFirstRow = 3;
+    static constexpr int kBodyFirstRow = editor_layout::header_rows;
     static constexpr int kBodyLastRow = 35;
     static constexpr int kVisibleLines =
         kBodyLastRow - kBodyFirstRow + 1;
@@ -86,7 +90,15 @@ private:
     int prefix_columns() const {
         return model_.structured() ? kStructuredPrefixColumns : kPrefixColumns;
     }
-    int body_columns() const { return kColumns - prefix_columns(); }
+    int columns() const { return model_.screen_mode()==TextScreenMode::Text16 ? 40 : kColumns; }
+    int body_columns() const { return columns() - prefix_columns(); }
+    int body_first_row() const { return model_.screen_mode()==TextScreenMode::Text16 ? 0 : kBodyFirstRow; }
+    int body_last_row() const { return model_.screen_mode()==TextScreenMode::Text16 ? editor_layout::text16_rows-1 : kBodyLastRow; }
+    int visible_lines() const { return body_last_row()-body_first_row()+1; }
+    int lower_row() const { return editor_layout::footer_first_row; }
+    int message_row() const { return lower_row()+1; }
+    int upper_commands_row() const { return lower_row()+2; }
+    int lower_commands_row() const { return lower_row()+3; }
 
     ProgramStore& program_;
     char* filename_;
@@ -100,8 +112,27 @@ private:
     bool navigation_burst_active_ = false;
     bool navigation_viewport_changed_ = false;
     std::uint32_t navigation_last_paint_ms_ = 0;
+    kana_input::Controller composition_;
+    popup_menu::Menu popup_;
+    input_hotkeys::EventOwner input_owner_;
+    int last_editor_key_ = -1;
+    enum class PopupPage { Main, Display, Input, Dictionary, Pending };
+    enum class PendingAction { None, Save, SaveAs, Run, InputMode };
+    kana_input::Mode pending_mode_=kana_input::Mode::English;
+    PopupPage popup_page_ = PopupPage::Main;
+    PendingAction pending_action_ = PendingAction::None;
+    popup_menu::Item popup_items_[7]{};
+    kana_dictionary::CatalogEntry dictionary_items_[2]{};
+    char dictionary_status_[2][32]{};
+    // One bounded working-line preview; ProgramStore/model remain untouched.
+    char composition_preview_[EditorModel::kWorkingCapacity + kana_input::Composition::kDisplayBytes]{};
+    std::size_t preview_length_ = 0;
+    EditorVisualPosition preview_top_{};
+    std::size_t preview_cursor_row_ = 0;
+    std::size_t preview_cursor_column_ = 0;
 
     void render_full();
+    void render_scrolled(EditorVisualPosition previous);
     void render_header();
     void render_location(bool lower_row = true);
     struct ViewportRenderContext {
@@ -151,6 +182,15 @@ private:
     bool find(bool next, bool previous = false);
     bool goto_line();
     bool exit_requested();
+    void prepare_composition_preview();
+    bool next_render_position(EditorVisualPosition& position) const;
+    bool commit_composition();
+    bool set_input_mode(kana_input::Mode mode);
+    bool set_display_mode(TextScreenMode mode);
+    void open_popup(PopupPage page);
+    bool handle_popup_event(int key, bool shift, bool repeat, bool& run);
+    void complete_pending_action(PendingAction action, bool& run);
+    bool handle_composition_event(int key, int command_key, bool repeat);
 };
 
 } // namespace rmb

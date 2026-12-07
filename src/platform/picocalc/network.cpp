@@ -1,5 +1,4 @@
 #include "network.hpp"
-#include "file_server.hpp"
 #include "wireless.hpp"
 
 #include <algorithm>
@@ -349,12 +348,6 @@ bool operation_active() {
 OperationState operation_state() { LwipGuard guard; return state; }
 
 void operation_cancel() {
-    const auto current = operation_state();
-    if (current == OperationState::Associating ||
-        current == OperationState::WaitingForIp) {
-        // file_server_stop() takes the lwIP lock itself.
-        file_server_stop();
-    }
     LwipGuard guard;
     if (state == OperationState::Scanning || state == OperationState::DrainingScan) {
         state = OperationState::Cancelled;
@@ -382,7 +375,6 @@ void operation_cancel() {
 
 void shutdown() {
     if (!wifi_initialized) { set_error("OFF"); return; }
-    file_server_stop();
     {
         LwipGuard guard;
         ntp_cleanup_locked();
@@ -471,7 +463,6 @@ bool connect_start(const char* ssid, const char* password) {
         (password && std::strlen(password) > 63)) {
         set_error("INVALID WIFI PROFILE"); return false;
     }
-    file_server_stop(); // Complete Stage 4 rollback before altering the STA link.
     LwipGuard guard;
     kind = OperationKind::Connect;
     const char* psk = password ? password : "";
@@ -485,7 +476,6 @@ bool connect_start(const char* ssid, const char* password) {
 }
 
 void disconnect() {
-    file_server_stop();
     if (!wifi_initialized) return;
     LwipGuard guard;
     ntp_cleanup_locked();

@@ -7,6 +7,54 @@
 
 namespace rmb::storage {
 
+// Every firmware path capable of changing FAT content announces the mutation
+// before it occurs. Read-only leases do not invalidate a paused hash prefix.
+inline std::uint32_t content_epoch=0;
+inline std::uint32_t dictionary_epochs[3]{};
+// Paths may be SD-relative or physical paths rooted at a host test directory.
+// Unknown mutations invalidate everything. Known non-dictionary writes do not.
+inline unsigned dictionary_slot(const char* leaf) {
+    auto same=[](const char* a,const char* b) {
+        if(!a) return false;
+        for(;*a && *b;++a,++b) {
+            const char c=*a>='a' && *a<='z'?*a-('a'-'A'):*a;
+            if(c!=*b) return false;
+        }
+        return !*a && !*b;
+    };
+    return same(leaf,"SKK_M.CPD")?0u:same(leaf,"SKK_L.CPD")?1u:2u;
+}
+inline unsigned dictionary_mutation_mask(const char* path) {
+    if(!path || !*path) return 7;
+    const char* p=path;
+    while(*p=='/') ++p;
+    bool cpb=false,dict=false;unsigned mask=0;
+    for(;*p;) {
+        char component[80]{};unsigned n=0;
+        while(*p && *p!='/') {
+            if(n+1>=sizeof(component) || *p=='\\' || static_cast<unsigned char>(*p)<32) return 7;
+            component[n++]=*p>='a' && *p<='z'?*p-('a'-'A'):*p;++p;
+        }
+        if(!n || (component[0]=='.' && (!component[1] || (component[1]=='.' && !component[2])))) return 7;
+        if(dict) { if(!mask) mask=(1u<<dictionary_slot(component))|4u; }
+        else if(cpb && component[0]=='D' && component[1]=='I' && component[2]=='C' && component[3]=='T' && !component[4]) dict=true;
+        else cpb=component[0]=='C' && component[1]=='P' && component[2]=='B' && !component[3];
+        if(*p) ++p;
+    }
+    return mask?mask:cpb || dict?7u:0u;
+}
+inline void notify_content_write(const char* path=nullptr,const char* other=nullptr) {
+    ++content_epoch;
+    const auto mask=dictionary_mutation_mask(path)|(other?dictionary_mutation_mask(other):0u);
+    for(unsigned i=0;i<3;++i) if(mask&(1u<<i)) ++dictionary_epochs[i];
+}
+inline std::uint32_t dictionary_generation(const char* leaf) { return dictionary_epochs[dictionary_slot(leaf)]; }
+inline std::uint32_t content_generation() { return content_epoch; }
+inline std::uint32_t media_epoch=0;
+inline void (*before_media_handoff)()=nullptr;
+inline std::uint32_t media_generation() { return media_epoch; }
+inline void invalidate_media_cache() { ++media_epoch; }
+
 struct DirectoryEntry {
     char name[80] = {};
     std::uint32_t size = 0;
@@ -39,12 +87,15 @@ bool usb_write_block(std::uint32_t lba, std::uint32_t offset, const void* buffer
 bool init();
 bool available();
 bool card_present();
+// Nonblocking GPIO sample for an operation whose ordinary card_present()
+// admission check has already configured and settled the detect pin. Does not
+// initialize GPIO, settle the pull-up, mount, or change storage ownership.
+bool card_present_fast();
 bool remount();
 const char* last_error();
 
-// The HTTP server performs all FAT access from the foreground, but a transfer
-// spans many foreground polls. This lease prevents BASIC, screenshots and
-// settings writes from entering FAT while that transaction is open.
+// Foreground file transfers span many polls. This lease prevents BASIC,
+// screenshots and settings writes from entering FAT during a transaction.
 bool try_lock();
 void unlock();
 bool busy();

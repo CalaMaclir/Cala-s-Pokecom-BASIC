@@ -1,0 +1,2457 @@
+{
+  "development_source": "8db7def300e33ac56e1685ccc6b11566da520e1d",
+  "tag": "v1.0.0",
+  "private_history_imported": false,
+  "files": [
+    {
+      "path": ".gitattributes",
+      "development_blob": "d72fd520b1c12f276273f6d5b6cbc0c7f3bbf884",
+      "public_blob": "d72fd520b1c12f276273f6d5b6cbc0c7f3bbf884",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": ".github/workflows/publish-release.yml",
+      "development_blob": null,
+      "public_blob": "05610af2e8ad38bbcfa17f66441a9414a2684844",
+      "intentional_adaptation": true,
+      "reason": "Public release tooling or version provenance"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "development_blob": "dff515e3913dac16795b7714e8e5f65443a4564b",
+      "public_blob": "dff515e3913dac16795b7714e8e5f65443a4564b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "README.en.md",
+      "development_blob": "405c74b95a491d0015be5c63e0b8dfe82196af21",
+      "public_blob": "1c4454d570ac182dfa837397678819a90337f23a",
+      "intentional_adaptation": true,
+      "reason": "Public documentation links"
+    },
+    {
+      "path": "README.md",
+      "development_blob": "384e34d9f27d00c47b1465476b229e4fa6b480b3",
+      "public_blob": "af3db2bfb44576bd540d52837e71072b82271997",
+      "intentional_adaptation": true,
+      "reason": "Public documentation links"
+    },
+    {
+      "path": "config/firmware-signing-public.pem",
+      "development_blob": "91729bd45ff81ce39ad0b39f714e98bb669afca2",
+      "public_blob": "91729bd45ff81ce39ad0b39f714e98bb669afca2",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "dictionaries/CPB/DICT/SKK_M.CPD",
+      "development_blob": "fbc38748764370cc3c9de91a9f22d2721d347d4d",
+      "public_blob": "fbc38748764370cc3c9de91a9f22d2721d347d4d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "dictionaries/README.md",
+      "development_blob": "39811eb3f8a1119aa86ac8ec5396818281616ec6",
+      "public_blob": "39811eb3f8a1119aa86ac8ec5396818281616ec6",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "dictionaries/SHA256SUMS",
+      "development_blob": "b9b00f0ddf1080a89395e0f977fc75060a414424",
+      "public_blob": "b9b00f0ddf1080a89395e0f977fc75060a414424",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "dictionaries/manifest.json",
+      "development_blob": "c4bd9c42abee7a7e983db86ea78255556a4fa7be",
+      "public_blob": "c4bd9c42abee7a7e983db86ea78255556a4fa7be",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/Cala-Pokecom-BASIC-v1.0-Install-Manual-ja.pdf",
+      "development_blob": "366d8f4a9c4fe360ef9f029f3b727a6c25819c61",
+      "public_blob": "366d8f4a9c4fe360ef9f029f3b727a6c25819c61",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/Cala-Pokecom-BASIC-v1.0-Programming-Reference-ja.pdf",
+      "development_blob": "1bcaa2fb62d5dbc10a20bab586f13e68ac33c558",
+      "public_blob": "1bcaa2fb62d5dbc10a20bab586f13e68ac33c558",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/Cala-Pokecom-BASIC-v1.0-System-Manual-ja.pdf",
+      "development_blob": "cf1749d47a90bd46302a7bdfd5eb4d498b3fd05f",
+      "public_blob": "cf1749d47a90bd46302a7bdfd5eb4d498b3fd05f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/IPA-Font-License.txt",
+      "development_blob": "fe8db2478ac0895b54255b495c64b87617352ade",
+      "public_blob": "fe8db2478ac0895b54255b495c64b87617352ade",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/THIRD_PARTY_NOTICES.md",
+      "development_blob": "38a4ecb8a6aa9ab83bea556958c2072bb3621e8e",
+      "public_blob": "38a4ecb8a6aa9ab83bea556958c2072bb3621e8e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/development/archive/v0.96/cpd-format.md",
+      "development_blob": "d68a7c9e39cee1bbd71465eca4bbaa8df4153bbf",
+      "public_blob": "dfaf7a68671b64ef4bc33ba31afe0f7be4c57e76",
+      "intentional_adaptation": true,
+      "reason": "Public technical reference links"
+    },
+    {
+      "path": "docs/development/archive/v0.96/cpf16-format.md",
+      "development_blob": "06903dc1e1fc4dc76683548838b9f82de7804107",
+      "public_blob": "352cbf47292059351ca722073a63274393786b73",
+      "intentional_adaptation": true,
+      "reason": "Public technical reference links"
+    },
+    {
+      "path": "docs/dictionary-validation-ja.md",
+      "development_blob": "49dbfd577164d0a1d84ce8eadb56328bac4b78e1",
+      "public_blob": "2f8679c534a54574683aeb6329638a5af9204d92",
+      "intentional_adaptation": true,
+      "reason": "Public documentation links"
+    },
+    {
+      "path": "docs/install-manual-ja.md",
+      "development_blob": "f6be9dd069d40d17445fc50ac9bd96f2f9ea5da3",
+      "public_blob": "f6be9dd069d40d17445fc50ac9bd96f2f9ea5da3",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/manual-ja.md",
+      "development_blob": "f12e6d009c57c4222a6cee2c361477199583da8d",
+      "public_blob": "f12e6d009c57c4222a6cee2c361477199583da8d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/manuals-manifest.json",
+      "development_blob": "48087fc5c7e7fb4d6759993b9a5aa52a4d9e233a",
+      "public_blob": "48087fc5c7e7fb4d6759993b9a5aa52a4d9e233a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/programming-reference-ja.md",
+      "development_blob": "51f9aad1148b2e3ce284381c252f475388b7dd04",
+      "public_blob": "51f9aad1148b2e3ce284381c252f475388b7dd04",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/release/v1.0-hardware-acceptance.json",
+      "development_blob": "87452c092a5e093376ed6e5b85b9b78e7ad4377e",
+      "public_blob": "87452c092a5e093376ed6e5b85b9b78e7ad4377e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/release/v1.0-known-limitations.md",
+      "development_blob": "e03d756dfe8735a9b5c3fb56af299ee499dc110b",
+      "public_blob": "e03d756dfe8735a9b5c3fb56af299ee499dc110b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/release/v1.0-release-checklist.md",
+      "development_blob": "1dc1872aa6e05ece208c4a671fe557992ddf7a48",
+      "public_blob": "1dc1872aa6e05ece208c4a671fe557992ddf7a48",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/release/v1.0-release-notes.md",
+      "development_blob": "83007e9d5509ec9f7923917d3de11f3d327d9720",
+      "public_blob": "83007e9d5509ec9f7923917d3de11f3d327d9720",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/system-manual-ja.md",
+      "development_blob": "9199d6ec60ee8ef38b7b527f82e3f741e00b9de9",
+      "public_blob": "9199d6ec60ee8ef38b7b527f82e3f741e00b9de9",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "docs/v1.0-web-update-user-guide-ja.md",
+      "development_blob": "accb54fe789cc2219d7dff9a56ad5dac8132cf72",
+      "public_blob": "accb54fe789cc2219d7dff9a56ad5dac8132cf72",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/README.md",
+      "development_blob": "1093b4a346a1ce02bb5365083560b2013a65d7f5",
+      "public_blob": "1093b4a346a1ce02bb5365083560b2013a65d7f5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/RMBASIC.CFG",
+      "development_blob": "a271b8299b7b3384bf7d1b3674460c49210288b1",
+      "public_blob": "a271b8299b7b3384bf7d1b3674460c49210288b1",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/basic/hello.bas",
+      "development_blob": "ba1a7cbbe49b3d87b2bd9897eb993498674f8933",
+      "public_blob": "ba1a7cbbe49b3d87b2bd9897eb993498674f8933",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/basic/v06_features.bas",
+      "development_blob": "fdf553f44014e2923f55f560642d2e5ea4037802",
+      "public_blob": "fdf553f44014e2923f55f560642d2e5ea4037802",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/fileio/csv_logger.bas",
+      "development_blob": "45fad3b888eb4eb806c6f4556d84ce7aeed3b85b",
+      "public_blob": "45fad3b888eb4eb806c6f4556d84ce7aeed3b85b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/format/format_demo.bas",
+      "development_blob": "345d1dcbe7f07e6733ec9aedc30dad2f59defd14",
+      "public_blob": "345d1dcbe7f07e6733ec9aedc30dad2f59defd14",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/fractals/julia_graphics.bas",
+      "development_blob": "b2bacd0fc6d81e749b05c039e90f29b68d2e5382",
+      "public_blob": "b2bacd0fc6d81e749b05c039e90f29b68d2e5382",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/fractals/mandel_graphics.bas",
+      "development_blob": "f14fb5e9b4330f9fa6f373b7f3aee442569f1374",
+      "public_blob": "f14fb5e9b4330f9fa6f373b7f3aee442569f1374",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/fractals/mandel_text.bas",
+      "development_blob": "b02c7da12d8fb48419b14e8e1e5d77e638cb2677",
+      "public_blob": "b02c7da12d8fb48419b14e8e1e5d77e638cb2677",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/fractals/picocalc_mand.bas",
+      "development_blob": "a476d7a40e8f5412f8af1580127e6ed011343a89",
+      "public_blob": "a476d7a40e8f5412f8af1580127e6ed011343a89",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/graphics/3dhat.bas",
+      "development_blob": "28e36953b784b874f12e90e44c5bd08d28252eba",
+      "public_blob": "28e36953b784b874f12e90e44c5bd08d28252eba",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/graphics/3dhat_mesh.bas",
+      "development_blob": "a8fbb33ca2dffd13016189b8c7bc222a2ea8a8ea",
+      "public_blob": "a8fbb33ca2dffd13016189b8c7bc222a2ea8a8ea",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/graphics/Lissajous_Gallery.BAS",
+      "development_blob": "e65079484106b05643e7f87aa9b203e094e07aae",
+      "public_blob": "e65079484106b05643e7f87aa9b203e094e07aae",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/graphics/graphics.bas",
+      "development_blob": "68ee76cb04206e1bc5a81218e7c3aabe64b7839f",
+      "public_blob": "68ee76cb04206e1bc5a81218e7c3aabe64b7839f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/music/CPB_BACH_MEGADEMO.BAS",
+      "development_blob": "9af6c7552453063a71e11cde8e94afef5aaa41ef",
+      "public_blob": "9af6c7552453063a71e11cde8e94afef5aaa41ef",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/numeric/double_demo.bas",
+      "development_blob": "6860bdd69ad972afae2718183ebac655d8aaa0b9",
+      "public_blob": "6860bdd69ad972afae2718183ebac655d8aaa0b9",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/numeric/integer_demo.bas",
+      "development_blob": "b133b657d1717fc46878af4265b444a6067bb854",
+      "public_blob": "b133b657d1717fc46878af4265b444a6067bb854",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/numeric/type_conversion.bas",
+      "development_blob": "7503a4d2cc4e6917400417871eaa1e819c035327",
+      "public_blob": "7503a4d2cc4e6917400417871eaa1e819c035327",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/showcase/CPB_V085_LONG_LINE_MEGADEMO.BAS",
+      "development_blob": "2d36d53f382c839506d753aaeb414a5931945fe9",
+      "public_blob": "2d36d53f382c839506d753aaeb414a5931945fe9",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/structured/block_if.bas",
+      "development_blob": "2adecfd77ecc543f283fd34a4d54d7cd593a51ae",
+      "public_blob": "2adecfd77ecc543f283fd34a4d54d7cd593a51ae",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/structured/factorial.bas",
+      "development_blob": "5e65875327aff1217e61ac05cf97133a8b7d0d29",
+      "public_blob": "5e65875327aff1217e61ac05cf97133a8b7d0d29",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/structured/global_scope.bas",
+      "development_blob": "a4c7e9da6748b138c2b6a2ffb5a3c0c824af88ce",
+      "public_blob": "a4c7e9da6748b138c2b6a2ffb5a3c0c824af88ce",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/structured/local_scope.bas",
+      "development_blob": "a8d216acd1540a657e93996335ed929f6179c8c8",
+      "public_blob": "a8d216acd1540a657e93996335ed929f6179c8c8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/structured/square.bas",
+      "development_blob": "09441ea55506bda8de899082b10114ca3b0973f5",
+      "public_blob": "09441ea55506bda8de899082b10114ca3b0973f5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "examples/structured/wrap.bas",
+      "development_blob": "52c7d802d312fdf14e4bd58ca26203e5fa059b67",
+      "public_blob": "52c7d802d312fdf14e4bd58ca26203e5fa059b67",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "flash-cpb.cmd",
+      "development_blob": "b5e5c62298d801726e3909f9e85951c430c8ff03",
+      "public_blob": "b5e5c62298d801726e3909f9e85951c430c8ff03",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "fonts/CPB/FONTS/SHINOGO16.CPF",
+      "development_blob": "d4c2b9d34e1c80158c6d3284bd4e6089fb844c28",
+      "public_blob": "d4c2b9d34e1c80158c6d3284bd4e6089fb844c28",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "fonts/CPB/FONTS/SHINOMIN16.CPF",
+      "development_blob": "92039c7f317b6ac65ebcd8175275c960bfdfc0ea",
+      "public_blob": "92039c7f317b6ac65ebcd8175275c960bfdfc0ea",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "fonts/CPB/FONTS/manifest.json",
+      "development_blob": "4497d31e8e2fe86dd72a6fe3f2975a97f74cab56",
+      "public_blob": "4497d31e8e2fe86dd72a6fe3f2975a97f74cab56",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "fonts/README.md",
+      "development_blob": "c781d0babd30f8b473cf6f86f9ce9fff6c079b81",
+      "public_blob": "c781d0babd30f8b473cf6f86f9ce9fff6c079b81",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/audio_buffer_policy.hpp",
+      "development_blob": "e1337d4cce41e57c84a7313f9d6a5eaa4e7fc677",
+      "public_blob": "e1337d4cce41e57c84a7313f9d6a5eaa4e7fc677",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/audio_engine.hpp",
+      "development_blob": "f96b9eb07e72f00e47e91fcfa2134f37656e58c7",
+      "public_blob": "f96b9eb07e72f00e47e91fcfa2134f37656e58c7",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/audio_file_policy.hpp",
+      "development_blob": "8ee5e974673b9db12a08a7f36878bc55b759190e",
+      "public_blob": "8ee5e974673b9db12a08a7f36878bc55b759190e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/basic_compiler.hpp",
+      "development_blob": "06a6db70af7500ae541673c70c30aee84b270e80",
+      "public_blob": "06a6db70af7500ae541673c70c30aee84b270e80",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/basic_data_files.hpp",
+      "development_blob": "c06f2b8e4a4216c8bafafbab6de0ed57ffb04c75",
+      "public_blob": "c06f2b8e4a4216c8bafafbab6de0ed57ffb04c75",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/basic_lexical.hpp",
+      "development_blob": "956a8eb0eec3a520509ec1406d98808317cff0d6",
+      "public_blob": "956a8eb0eec3a520509ec1406d98808317cff0d6",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/bluetooth_device_registry.hpp",
+      "development_blob": "a7cf9c6ce3e17c92ce5d915bc6a789db03f56850",
+      "public_blob": "a7cf9c6ce3e17c92ce5d915bc6a789db03f56850",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/bluetooth_files.hpp",
+      "development_blob": "efff0745d2c9217fa6981ad2ebc2c3bb2b484cbe",
+      "public_blob": "efff0745d2c9217fa6981ad2ebc2c3bb2b484cbe",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/bluetooth_files_ui.hpp",
+      "development_blob": "089116cbd24fc6c70431698047959f0f40f2aead",
+      "public_blob": "089116cbd24fc6c70431698047959f0f40f2aead",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/bluetooth_hid_ble_keyboard.hpp",
+      "development_blob": "7ee536bfee1a6144c43ec7cd0a8ef535dcbeee3a",
+      "public_blob": "7ee536bfee1a6144c43ec7cd0a8ef535dcbeee3a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/bluetooth_hid_keyboard.hpp",
+      "development_blob": "92e60a4cd88940d3eff3e6ea0705d8be126c2d97",
+      "public_blob": "92e60a4cd88940d3eff3e6ea0705d8be126c2d97",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/bluetooth_hid_keyboard_core.hpp",
+      "development_blob": "0ed1a84806a97f20ea5da2490ac69734d71d5dc8",
+      "public_blob": "0ed1a84806a97f20ea5da2490ac69734d71d5dc8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/bluetooth_manager.hpp",
+      "development_blob": "1a708e0b2fef1ef1753017f32847402da659ae1e",
+      "public_blob": "1a708e0b2fef1ef1753017f32847402da659ae1e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/bluetooth_opp_core.hpp",
+      "development_blob": "274c779a5b9d951345ea58a3f1c2517a7be3623b",
+      "public_blob": "274c779a5b9d951345ea58a3f1c2517a7be3623b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/btstack_config.h",
+      "development_blob": "e7a6307b4452f0cd88e61c29be279a790a16578e",
+      "public_blob": "e7a6307b4452f0cd88e61c29be279a790a16578e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/command_history.hpp",
+      "development_blob": "525a3a5d96a8b66db155df05c2ed84811b953c20",
+      "public_blob": "525a3a5d96a8b66db155df05c2ed84811b953c20",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/compiled_cache.hpp",
+      "development_blob": "55791076af979277a7f2c0f7dfcb5255b7d7fff7",
+      "public_blob": "55791076af979277a7f2c0f7dfcb5255b7d7fff7",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/console_layout.hpp",
+      "development_blob": "f63eac4b6ac0ccbc2cf1fa311317746a2998ae37",
+      "public_blob": "f63eac4b6ac0ccbc2cf1fa311317746a2998ae37",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/development_crypto.hpp",
+      "development_blob": "dba95e4ca407db9c0fa60e9fb857bd389f6fd49d",
+      "public_blob": "dba95e4ca407db9c0fa60e9fb857bd389f6fd49d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/dictionary_preferences.hpp",
+      "development_blob": "af788b9d04c1a88f4a395d28802a1305880195ae",
+      "public_blob": "af788b9d04c1a88f4a395d28802a1305880195ae",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/dictionary_selection_ui.hpp",
+      "development_blob": "62a12ed7c54568b833a92b3ca3111fee7bbc0351",
+      "public_blob": "62a12ed7c54568b833a92b3ca3111fee7bbc0351",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/editor_history.hpp",
+      "development_blob": "ac0290a2cd50f142f6eed7e3a17676925378a002",
+      "public_blob": "ac0290a2cd50f142f6eed7e3a17676925378a002",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/editor_model.hpp",
+      "development_blob": "3ca1a6ca605465da9b3bc7b21039987e85757c8c",
+      "public_blob": "3ca1a6ca605465da9b3bc7b21039987e85757c8c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/editor_perf.hpp",
+      "development_blob": "4e57041a454715943ae3d66d6f777b5c1e471296",
+      "public_blob": "4e57041a454715943ae3d66d6f777b5c1e471296",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/editor_preferences.hpp",
+      "development_blob": "294a11dc5ce5787854153a76a48c3dd54214d395",
+      "public_blob": "294a11dc5ce5787854153a76a48c3dd54214d395",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/error_context.hpp",
+      "development_blob": "0624eb87dea86eddba1f968b29d442247faeb87c",
+      "public_blob": "0624eb87dea86eddba1f968b29d442247faeb87c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/extended_numeric_math.hpp",
+      "development_blob": "329ff6382b47d909e8c5db476db03556f6d26521",
+      "public_blob": "329ff6382b47d909e8c5db476db03556f6d26521",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/external_i2c.hpp",
+      "development_blob": "34618d81ca45f7538f1524be8036a73f7dd03a1b",
+      "public_blob": "34618d81ca45f7538f1524be8036a73f7dd03a1b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/file_list_layout.hpp",
+      "development_blob": "314dc0dfdeb4acb031d304193a6b21d7f546b650",
+      "public_blob": "314dc0dfdeb4acb031d304193a6b21d7f546b650",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/file_management.hpp",
+      "development_blob": "7ac41f1cff035e98f31f91517aa28ac72aa6da29",
+      "public_blob": "7ac41f1cff035e98f31f91517aa28ac72aa6da29",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/file_path.hpp",
+      "development_blob": "28604d996aa76228e870778d5f5d16998fde2353",
+      "public_blob": "28604d996aa76228e870778d5f5d16998fde2353",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/files_playback_input.hpp",
+      "development_blob": "d97415644a19e11108cdbdeefaeff4a23c52b5f5",
+      "public_blob": "d97415644a19e11108cdbdeefaeff4a23c52b5f5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/files_popup.hpp",
+      "development_blob": "3e2d16526890f991fcad3ef36bc7521f80f6e7bb",
+      "public_blob": "3e2d16526890f991fcad3ef36bc7521f80f6e7bb",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/firmware_download.hpp",
+      "development_blob": "3abfd459ea7db60b1332ff41f00265dd848597f5",
+      "public_blob": "3abfd459ea7db60b1332ff41f00265dd848597f5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/firmware_flash_layout.hpp",
+      "development_blob": "d7cb14753f7016a7a2351ebe69f2bcd82ed92878",
+      "public_blob": "d7cb14753f7016a7a2351ebe69f2bcd82ed92878",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/firmware_signing_key.hpp",
+      "development_blob": "170d657fc9bfaf5b68af834433eae675b039ecfe",
+      "public_blob": "170d657fc9bfaf5b68af834433eae675b039ecfe",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/firmware_update.hpp",
+      "development_blob": "73bb4ca3c1d9136adeb1304792ef3675447b169a",
+      "public_blob": "73bb4ca3c1d9136adeb1304792ef3675447b169a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/firmware_version.hpp",
+      "development_blob": "3953f41f71deca21796c7104384e01af1b7e78a6",
+      "public_blob": "3953f41f71deca21796c7104384e01af1b7e78a6",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/font_cache.hpp",
+      "development_blob": "f9eee28b4ac57cdc5e73e24d33b26ef786a3f73b",
+      "public_blob": "f9eee28b4ac57cdc5e73e24d33b26ef786a3f73b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/font_service.hpp",
+      "development_blob": "ad57c64e17af888e4d5f00c6dba2a063b7d3a66b",
+      "public_blob": "ad57c64e17af888e4d5f00c6dba2a063b7d3a66b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/for_runtime.hpp",
+      "development_blob": "cc7499443f802c38f2199d661c67f5265b4f3959",
+      "public_blob": "cc7499443f802c38f2199d661c67f5265b4f3959",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/full_screen_editor.hpp",
+      "development_blob": "53492e28e088bec2066b3da4c1ef6db7f9a95cde",
+      "public_blob": "53492e28e088bec2066b3da4c1ef6db7f9a95cde",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/function_runtime.hpp",
+      "development_blob": "0e61bf6fabf909cc8b60547aefc4700e91feb6e0",
+      "public_blob": "0e61bf6fabf909cc8b60547aefc4700e91feb6e0",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/graphics_text.hpp",
+      "development_blob": "70efaa905d326736a5cd61694ef1afe3f388589a",
+      "public_blob": "70efaa905d326736a5cd61694ef1afe3f388589a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/https_client.hpp",
+      "development_blob": "380fc03bbf0d0207364bedc8b4aca89950165065",
+      "public_blob": "380fc03bbf0d0207364bedc8b4aca89950165065",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/il.hpp",
+      "development_blob": "7893b837de007b7d707ae794f604c4eaa132ad59",
+      "public_blob": "7893b837de007b7d707ae794f604c4eaa132ad59",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/image_io.hpp",
+      "development_blob": "6c4839154854d800999cc810932c3055800c85d8",
+      "public_blob": "6c4839154854d800999cc810932c3055800c85d8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/ime_overlay.hpp",
+      "development_blob": "e08342d0d85f4f1a30a52eb855670cf2d6c27b83",
+      "public_blob": "e08342d0d85f4f1a30a52eb855670cf2d6c27b83",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/input_hotkeys.hpp",
+      "development_blob": "2f7a0748d152a543831a8634f5a8ac9ec2538b3b",
+      "public_blob": "2f7a0748d152a543831a8634f5a8ac9ec2538b3b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/input_presentation.hpp",
+      "development_blob": "f71ae641fab644d28432d2b90a82273e540b542b",
+      "public_blob": "f71ae641fab644d28432d2b90a82273e540b542b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/integer_numeric.hpp",
+      "development_blob": "23c1285690631582b865ed394471c4e68f6e40fe",
+      "public_blob": "23c1285690631582b865ed394471c4e68f6e40fe",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/kana_dictionary.hpp",
+      "development_blob": "d666c55a732f6e4e7d329ab843f0098a28867aa7",
+      "public_blob": "d666c55a732f6e4e7d329ab843f0098a28867aa7",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/kana_dictionary_block_reader.hpp",
+      "development_blob": "8a8c6ebac9ffccb0bed264088821d0c53e9afbd7",
+      "public_blob": "8a8c6ebac9ffccb0bed264088821d0c53e9afbd7",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/kana_dictionary_blocks.hpp",
+      "development_blob": "4e4729937843177cb0afc4be83aaf8a58cf04ee5",
+      "public_blob": "4e4729937843177cb0afc4be83aaf8a58cf04ee5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/kana_dictionary_trusted.hpp",
+      "development_blob": "1d8cd152c13ae99dcf4e4b3d1e2d7e2cac36c708",
+      "public_blob": "1d8cd152c13ae99dcf4e4b3d1e2d7e2cac36c708",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/kana_ime.hpp",
+      "development_blob": "c8ddeb952d07e57d51b57fc0160449fc30dbff1b",
+      "public_blob": "c8ddeb952d07e57d51b57fc0160449fc30dbff1b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/kana_input.hpp",
+      "development_blob": "fba9732c54a083ac3fb95dc7ab1ace0919673b9b",
+      "public_blob": "fba9732c54a083ac3fb95dc7ab1ace0919673b9b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/key_click.hpp",
+      "development_blob": "f532131b892688dab5583101aa93d61644af57ce",
+      "public_blob": "f532131b892688dab5583101aa93d61644af57ce",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/keyboard_i2c_read.hpp",
+      "development_blob": "22354caeb0f04c0263facc372114491facc0fa88",
+      "public_blob": "22354caeb0f04c0263facc372114491facc0fa88",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/keyboard_i2c_recovery.hpp",
+      "development_blob": "b2e6deba356f42e52cdd6435c90510fb7e1c083f",
+      "public_blob": "b2e6deba356f42e52cdd6435c90510fb7e1c083f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/line_editor.hpp",
+      "development_blob": "00b40aa145cd5c7c65cb5d5c5191501067218223",
+      "public_blob": "00b40aa145cd5c7c65cb5d5c5191501067218223",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/local_numeric_fusion.hpp",
+      "development_blob": "70a511d6eafb20ae89cdcea6c8dbc62d36ba6923",
+      "public_blob": "70a511d6eafb20ae89cdcea6c8dbc62d36ba6923",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/lwipopts.h",
+      "development_blob": "88dc09e069fc577d13685531eb905b082f3ba03b",
+      "public_blob": "88dc09e069fc577d13685531eb905b082f3ba03b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/menu_scroll.hpp",
+      "development_blob": "3106b98c7b54e1cdc2173e82c6eaeceb3572598d",
+      "public_blob": "3106b98c7b54e1cdc2173e82c6eaeceb3572598d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/menu_window.hpp",
+      "development_blob": "e5162c46a883558e53c848f7b271027e0c4ef2b4",
+      "public_blob": "e5162c46a883558e53c848f7b271027e0c4ef2b4",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/native_integer.hpp",
+      "development_blob": "3439a6b7fd3765ce2c00dba79f3faa4f28367b8c",
+      "public_blob": "3439a6b7fd3765ce2c00dba79f3faa4f28367b8c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/native_numeric.hpp",
+      "development_blob": "ceb40ff075fb1a82ff9b9dd371513bffb0d302ae",
+      "public_blob": "ceb40ff075fb1a82ff9b9dd371513bffb0d302ae",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/native_trace_test.hpp",
+      "development_blob": "0caeb7c839355be936027668cb2d7ac807d6e326",
+      "public_blob": "0caeb7c839355be936027668cb2d7ac807d6e326",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/network.hpp",
+      "development_blob": "759d062297b8e48dcef6745047c82794efdf3b5c",
+      "public_blob": "759d062297b8e48dcef6745047c82794efdf3b5c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/numeric_format.hpp",
+      "development_blob": "93fdc04d72afa67eed31b7dd4bfee9940ac569eb",
+      "public_blob": "93fdc04d72afa67eed31b7dd4bfee9940ac569eb",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/path_compaction.hpp",
+      "development_blob": "380e9c052e5b36a0f524284ecde3793ce8bc9292",
+      "public_blob": "380e9c052e5b36a0f524284ecde3793ce8bc9292",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/pico_mbedtls_config.h",
+      "development_blob": "b5bb89ffadd56fc2f53c401c7a90ec04ed6da466",
+      "public_blob": "b5bb89ffadd56fc2f53c401c7a90ec04ed6da466",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/picocalc_display.hpp",
+      "development_blob": "2d54dffe48aa7f56676a71c91eb95fb2b16cbc90",
+      "public_blob": "2d54dffe48aa7f56676a71c91eb95fb2b16cbc90",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/picocalc_keyboard.hpp",
+      "development_blob": "15542016e4f971a82d36a44eb316eb1d4b293a1b",
+      "public_blob": "15542016e4f971a82d36a44eb316eb1d4b293a1b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/platform.hpp",
+      "development_blob": "cd573517e7ae5dcf4da463163784c5f2488165dd",
+      "public_blob": "cd573517e7ae5dcf4da463163784c5f2488165dd",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/popup_menu.hpp",
+      "development_blob": "1be5018b68825c13ed5096228596c5fa8b129973",
+      "public_blob": "1be5018b68825c13ed5096228596c5fa8b129973",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/program_file_guard.hpp",
+      "development_blob": "7d688826204e3cdf2047d50c845216308ae187f8",
+      "public_blob": "7d688826204e3cdf2047d50c845216308ae187f8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/program_store.hpp",
+      "development_blob": "a32e5cfcbe814dea55dcea682c7725dd459bf0b5",
+      "public_blob": "a32e5cfcbe814dea55dcea682c7725dd459bf0b5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/psram.hpp",
+      "development_blob": "b9a1b92980cc74e2eb33452e2f30d73ec485ed6a",
+      "public_blob": "b9a1b92980cc74e2eb33452e2f30d73ec485ed6a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/psram_allocator.hpp",
+      "development_blob": "5cd539610f6292e0c302deaa1a942cde4520073b",
+      "public_blob": "5cd539610f6292e0c302deaa1a942cde4520073b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/psram_editor_history.hpp",
+      "development_blob": "ced574d2a4772c608e91d84403d01c5eb7f637db",
+      "public_blob": "ced574d2a4772c608e91d84403d01c5eb7f637db",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/psram_layout.hpp",
+      "development_blob": "d03b103dba98adde85dbd1aca8d734a435dc511e",
+      "public_blob": "d03b103dba98adde85dbd1aca8d734a435dc511e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/repl.hpp",
+      "development_blob": "f0074dfdd76b0b29da8dc08746146d6489e120d6",
+      "public_blob": "f0074dfdd76b0b29da8dc08746146d6489e120d6",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/rtc_codec.hpp",
+      "development_blob": "3d1c17aa226f33e28974a0193def7b38a02ca6e9",
+      "public_blob": "3d1c17aa226f33e28974a0193def7b38a02ca6e9",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/runtime_arrays.hpp",
+      "development_blob": "05b24d8f79c7d44cf5c4717fdbb225f4f9ad817f",
+      "public_blob": "05b24d8f79c7d44cf5c4717fdbb225f4f9ad817f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/runtime_error.hpp",
+      "development_blob": "21e2533d35d609d8a9cdffecefdeace7727c74be",
+      "public_blob": "21e2533d35d609d8a9cdffecefdeace7727c74be",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/runtime_screen.hpp",
+      "development_blob": "7a373d96ed8d5259835911e2252a8b6b919c3022",
+      "public_blob": "7a373d96ed8d5259835911e2252a8b6b919c3022",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/safe_file.hpp",
+      "development_blob": "379e25cd6c8de26ac9d0ef1e85cef7280fd74579",
+      "public_blob": "379e25cd6c8de26ac9d0ef1e85cef7280fd74579",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/serial_crlf_filter.hpp",
+      "development_blob": "267e04c8c87c7cdf7e9a09bf2864c8424f1e4ef0",
+      "public_blob": "267e04c8c87c7cdf7e9a09bf2864c8424f1e4ef0",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/serial_transfer.hpp",
+      "development_blob": "067897e9a2a282565033a8d9617a69c5062eb294",
+      "public_blob": "067897e9a2a282565033a8d9617a69c5062eb294",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/session_notice.hpp",
+      "development_blob": "721f849540e2f2ebfd6d7ece290643e6ee188a68",
+      "public_blob": "721f849540e2f2ebfd6d7ece290643e6ee188a68",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/sha256.hpp",
+      "development_blob": "e364b77202b91c1f2d3f9205f6e302e4e513638f",
+      "public_blob": "e364b77202b91c1f2d3f9205f6e302e4e513638f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/source_mode.hpp",
+      "development_blob": "90d0bea5ba9f9c078c993ab3ef53e7b26117a624",
+      "public_blob": "90d0bea5ba9f9c078c993ab3ef53e7b26117a624",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/storage.hpp",
+      "development_blob": "bed2ca76eb74fc5a7a34b5e7a5c2f04bf0c2acf3",
+      "public_blob": "bed2ca76eb74fc5a7a34b5e7a5c2f04bf0c2acf3",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/storage_recovery.hpp",
+      "development_blob": "c3f6a47bbdfb7fa5a158c681517b13185477314d",
+      "public_blob": "c3f6a47bbdfb7fa5a158c681517b13185477314d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/system_controls.hpp",
+      "development_blob": "a8d654e2fd5d4b1c2c98310d30d036ed781207f3",
+      "public_blob": "a8d654e2fd5d4b1c2c98310d30d036ed781207f3",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/system_information.hpp",
+      "development_blob": "594ff9c001c23ff0c025816380fea73636a78c40",
+      "public_blob": "594ff9c001c23ff0c025816380fea73636a78c40",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/text16_console.hpp",
+      "development_blob": "b9f850749f184fa239bdcbcb0ca04d0ee5021932",
+      "public_blob": "b9f850749f184fa239bdcbcb0ca04d0ee5021932",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/tls_receive_queue.hpp",
+      "development_blob": "2a26de2883a4eb551383badc035dd1352f414ca4",
+      "public_blob": "2a26de2883a4eb551383badc035dd1352f414ca4",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/tls_roots.hpp",
+      "development_blob": "30d5e48e80d483dfdab7112131dfe748b95a6d0a",
+      "public_blob": "30d5e48e80d483dfdab7112131dfe748b95a6d0a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/transfer_file.hpp",
+      "development_blob": "20bd869f7a7cbfd639a604ac0205d332ca405642",
+      "public_blob": "20bd869f7a7cbfd639a604ac0205d332ca405642",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/typed_numeric.hpp",
+      "development_blob": "c543b4814e25f1e9dcc06ffd6b961df3da2755c5",
+      "public_blob": "c543b4814e25f1e9dcc06ffd6b961df3da2755c5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/uf2_update.hpp",
+      "development_blob": "15bc197b16222e6ec05812ea58c6479885ddafe4",
+      "public_blob": "15bc197b16222e6ec05812ea58c6479885ddafe4",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/unified_keyboard.hpp",
+      "development_blob": "fcd5d8f4b0d22ed082f5dbe6b3fec577b640a385",
+      "public_blob": "fcd5d8f4b0d22ed082f5dbe6b3fec577b640a385",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/update_progress.hpp",
+      "development_blob": "e6aaf897c0a89989118cf0de8cf7a1b4e3c1e4ee",
+      "public_blob": "e6aaf897c0a89989118cf0de8cf7a1b4e3c1e4ee",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/usb_device.hpp",
+      "development_blob": "f66f1367428a7027b9a8489c9b26bcc779bdb879",
+      "public_blob": "f66f1367428a7027b9a8489c9b26bcc779bdb879",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/usb_msc.hpp",
+      "development_blob": "36ae29caf224716fc4e0b02f188ec445fb602914",
+      "public_blob": "36ae29caf224716fc4e0b02f188ec445fb602914",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/usb_storage_menu.hpp",
+      "development_blob": "feebf2f8a95c11025360276ee02fecf85b77eac8",
+      "public_blob": "feebf2f8a95c11025360276ee02fecf85b77eac8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/utf8.hpp",
+      "development_blob": "d87bc26d5d0cc934f7488c3f167fc703a79dc88b",
+      "public_blob": "d87bc26d5d0cc934f7488c3f167fc703a79dc88b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/utf8_text_layout.hpp",
+      "development_blob": "d202ab10d6853e211c058c8797946d276a931c3c",
+      "public_blob": "d202ab10d6853e211c058c8797946d276a931c3c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/verified_firmware.hpp",
+      "development_blob": "7440e70e2beea73006b6b819d8beb531f769de4a",
+      "public_blob": "7440e70e2beea73006b6b819d8beb531f769de4a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/vm.hpp",
+      "development_blob": "c5495c94aedcd2362d6acc3cd22015416b1cc087",
+      "public_blob": "c5495c94aedcd2362d6acc3cd22015416b1cc087",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/web_firmware_update.hpp",
+      "development_blob": "ef9a81daab4d366baaa24d6ee0578878a18d5a8a",
+      "public_blob": "ef9a81daab4d366baaa24d6ee0578878a18d5a8a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/web_update_core.hpp",
+      "development_blob": "34a1c4b2335d0f28dce5689550eb5b5343e881f1",
+      "public_blob": "34a1c4b2335d0f28dce5689550eb5b5343e881f1",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/wifi_profiles.hpp",
+      "development_blob": "9f46c6f23f80bb545bed759284b5e5ef71a7c49c",
+      "public_blob": "9f46c6f23f80bb545bed759284b5e5ef71a7c49c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/wireless.hpp",
+      "development_blob": "fbe970750fa859903a5339c3b121de93b2953ebd",
+      "public_blob": "fbe970750fa859903a5339c3b121de93b2953ebd",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/xmodem.hpp",
+      "development_blob": "6e4d23d2c9a6afc2085791846278a0e2d3270222",
+      "public_blob": "6e4d23d2c9a6afc2085791846278a0e2d3270222",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "include/ymodem.hpp",
+      "development_blob": "71027919cb0647a637af1485877e6664c2982f6f",
+      "public_blob": "71027919cb0647a637af1485877e6664c2982f6f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/audio_engine.cpp",
+      "development_blob": "258d64a8421236652d1bfabe24ef6e8e951dd357",
+      "public_blob": "258d64a8421236652d1bfabe24ef6e8e951dd357",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/basic_compiler.cpp",
+      "development_blob": "c30f44b98b37817ac880f965fa4109721f98c996",
+      "public_blob": "c30f44b98b37817ac880f965fa4109721f98c996",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/bluetooth_device_registry.cpp",
+      "development_blob": "af695cff0c46a13b6ce74d8b886b80c0e82de3b9",
+      "public_blob": "af695cff0c46a13b6ce74d8b886b80c0e82de3b9",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/bluetooth_files_ui.cpp",
+      "development_blob": "bf3e0ac2884ab96f08e475939c5713ca4b65d83f",
+      "public_blob": "bf3e0ac2884ab96f08e475939c5713ca4b65d83f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/bluetooth_hid_keyboard_core.cpp",
+      "development_blob": "5c35dfdcea68ad9e62eecca96daa5d702bc75fb9",
+      "public_blob": "5c35dfdcea68ad9e62eecca96daa5d702bc75fb9",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/bluetooth_opp_core.cpp",
+      "development_blob": "3d64415000f4dda714337ecdd9b61085946c87d7",
+      "public_blob": "3d64415000f4dda714337ecdd9b61085946c87d7",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/compiled_cache.cpp",
+      "development_blob": "26863598e442d07689a6eb4fa1bafc80f0c39a3e",
+      "public_blob": "26863598e442d07689a6eb4fa1bafc80f0c39a3e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/development_crypto.cpp",
+      "development_blob": "a56d2d3a04d34322b65f15daf91d837310bd8822",
+      "public_blob": "a56d2d3a04d34322b65f15daf91d837310bd8822",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/editor_model.cpp",
+      "development_blob": "7843c2a5808e76fcc23aa6503086e9adf65a039b",
+      "public_blob": "7843c2a5808e76fcc23aa6503086e9adf65a039b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/file_management.cpp",
+      "development_blob": "c6d8999f16de88048044d4837e021a8c56852458",
+      "public_blob": "c6d8999f16de88048044d4837e021a8c56852458",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/firmware_download.cpp",
+      "development_blob": "29b13b9cfb4fef95cfa82f5b2f45e4e2c1593cd0",
+      "public_blob": "29b13b9cfb4fef95cfa82f5b2f45e4e2c1593cd0",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/firmware_signing_key.cpp",
+      "development_blob": "457e726397d73c2289339cb065898d619fd3e30c",
+      "public_blob": "457e726397d73c2289339cb065898d619fd3e30c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/font_cache.cpp",
+      "development_blob": "d07f07798f4d1afde049c059532ef6dbf856f26b",
+      "public_blob": "d07f07798f4d1afde049c059532ef6dbf856f26b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/full_screen_editor.cpp",
+      "development_blob": "df597cc735d5ccf60dc4ad4f55eb9e7e7dfa9eb5",
+      "public_blob": "df597cc735d5ccf60dc4ad4f55eb9e7e7dfa9eb5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/graphics_text.cpp",
+      "development_blob": "1861db19a5a96ace8b3761bba5afb32ccbe2f72f",
+      "public_blob": "1861db19a5a96ace8b3761bba5afb32ccbe2f72f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/https_client.cpp",
+      "development_blob": "4fb63b9b23e940af69eec0403156f9d2d5c68e0c",
+      "public_blob": "4fb63b9b23e940af69eec0403156f9d2d5c68e0c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/il.cpp",
+      "development_blob": "13dc70da66876d93f1fa913290a545f153e6632a",
+      "public_blob": "13dc70da66876d93f1fa913290a545f153e6632a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/image_io.cpp",
+      "development_blob": "4815f269f5e8b5948fa849c3d7598b52cc72f3bd",
+      "public_blob": "4815f269f5e8b5948fa849c3d7598b52cc72f3bd",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/kana_dictionary.cpp",
+      "development_blob": "0f3e29d132ae7c30bccdfdd5fc5fa05750a26fa8",
+      "public_blob": "0f3e29d132ae7c30bccdfdd5fc5fa05750a26fa8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/line_editor.cpp",
+      "development_blob": "880a0c86110a1c21249bc00d022cb9f2b2073403",
+      "public_blob": "880a0c86110a1c21249bc00d022cb9f2b2073403",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/program_source_rows.inc",
+      "development_blob": "a0236b7304c8647f721eebbb2b5dc8ead8fe5247",
+      "public_blob": "a0236b7304c8647f721eebbb2b5dc8ead8fe5247",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/program_store.cpp",
+      "development_blob": "cc08d3426c2d76b383a28e48637c947c7676d4f8",
+      "public_blob": "cc08d3426c2d76b383a28e48637c947c7676d4f8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/psram_editor_history.cpp",
+      "development_blob": "2679e4e2ba8728cc1dd8ad837ac6ec001fbc15eb",
+      "public_blob": "2679e4e2ba8728cc1dd8ad837ac6ec001fbc15eb",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/repl.cpp",
+      "development_blob": "a62233b2c06c15a8edb4acd13eeeb75e8b841778",
+      "public_blob": "a62233b2c06c15a8edb4acd13eeeb75e8b841778",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/safe_file.cpp",
+      "development_blob": "a516a7061a383f430ad3229c225153a23e4c892f",
+      "public_blob": "a516a7061a383f430ad3229c225153a23e4c892f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/transfer_file.cpp",
+      "development_blob": "6207a9647341857a04a434f5578b0ebcca0fbfde",
+      "public_blob": "6207a9647341857a04a434f5578b0ebcca0fbfde",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/uf2_update.cpp",
+      "development_blob": "f3e25275399d98a41eccafb71fc98b5224a990d7",
+      "public_blob": "f3e25275399d98a41eccafb71fc98b5224a990d7",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/update_progress.cpp",
+      "development_blob": "903106d1f701ee998571db61a4cb82b7419bfa7e",
+      "public_blob": "903106d1f701ee998571db61a4cb82b7419bfa7e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/vm.cpp",
+      "development_blob": "82f8078b189d2fa76cdd308b630482255b58d639",
+      "public_blob": "82f8078b189d2fa76cdd308b630482255b58d639",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/web_update_core.cpp",
+      "development_blob": "aaae1ba3649cf46faefbc721da8f33eac84cacd2",
+      "public_blob": "aaae1ba3649cf46faefbc721da8f33eac84cacd2",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/xmodem.cpp",
+      "development_blob": "5bc59bf5479d4c2ff851946501d0baa0a1c159bf",
+      "public_blob": "5bc59bf5479d4c2ff851946501d0baa0a1c159bf",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/core/ymodem.cpp",
+      "development_blob": "503186e2bc6285f421b35269947c74464549a117",
+      "public_blob": "503186e2bc6285f421b35269947c74464549a117",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/main.cpp",
+      "development_blob": "3a1ae7abf794cafb7f9dac34cc07deddf4841180",
+      "public_blob": "3a1ae7abf794cafb7f9dac34cc07deddf4841180",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/audio.cpp",
+      "development_blob": "721f87977ec6073970b798ec7f614b6d71fd57c3",
+      "public_blob": "721f87977ec6073970b798ec7f614b6d71fd57c3",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/bluetooth_device_registry_storage.cpp",
+      "development_blob": "fa8542abd9f2fb19da26ec22b2a2e0b117549d70",
+      "public_blob": "fa8542abd9f2fb19da26ec22b2a2e0b117549d70",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/bluetooth_files.cpp",
+      "development_blob": "381ff09858e82e22b4332e7e77d6acd4d5bc682f",
+      "public_blob": "381ff09858e82e22b4332e7e77d6acd4d5bc682f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/bluetooth_hid_ble_keyboard.cpp",
+      "development_blob": "e2a216613410070e8787850f86839d0b09793f35",
+      "public_blob": "e2a216613410070e8787850f86839d0b09793f35",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/bluetooth_hid_keyboard.cpp",
+      "development_blob": "0255ce818755283eb6c7449b92aca072a46e32a5",
+      "public_blob": "0255ce818755283eb6c7449b92aca072a46e32a5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/bluetooth_manager.cpp",
+      "development_blob": "5d18cef3fb051a9e8e5d27a086713b5382f1637c",
+      "public_blob": "5d18cef3fb051a9e8e5d27a086713b5382f1637c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/display.cpp",
+      "development_blob": "29a090a712b294cac0d885422596c67faf4ff968",
+      "public_blob": "29a090a712b294cac0d885422596c67faf4ff968",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/external_i2c.cpp",
+      "development_blob": "cebe4b418f84670b56930bc1dfc4c56b57ea78bc",
+      "public_blob": "cebe4b418f84670b56930bc1dfc4c56b57ea78bc",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/firmware_update.cpp",
+      "development_blob": "5c6b21a53dae0a37ba2f5c00c8f9f7e3bd9d4c0f",
+      "public_blob": "5c6b21a53dae0a37ba2f5c00c8f9f7e3bd9d4c0f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/font_service.cpp",
+      "development_blob": "58d58d80d6b838a1825319210f15042861e78cab",
+      "public_blob": "58d58d80d6b838a1825319210f15042861e78cab",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/https_client.cpp",
+      "development_blob": "cd80ad88bd1b7dd9b7631d800ebd335496bde2a4",
+      "public_blob": "cd80ad88bd1b7dd9b7631d800ebd335496bde2a4",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/kana_dictionary_service.cpp",
+      "development_blob": "71baaf6e4912034a0fac054e39cd5fcb491ac42c",
+      "public_blob": "71baaf6e4912034a0fac054e39cd5fcb491ac42c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/keyboard.cpp",
+      "development_blob": "a76bdda3a4ddd7b67e5cf02e6c9104d74b366931",
+      "public_blob": "a76bdda3a4ddd7b67e5cf02e6c9104d74b366931",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/network.cpp",
+      "development_blob": "1964bccbca4272307ce767cd17a874bcac1c7527",
+      "public_blob": "1964bccbca4272307ce767cd17a874bcac1c7527",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/platform.cpp",
+      "development_blob": "fcf7122b4809ac69cba61637d1a1b80f22b30e7b",
+      "public_blob": "fcf7122b4809ac69cba61637d1a1b80f22b30e7b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/psram.cpp",
+      "development_blob": "b6886baba295a9afddc9efa8874013acf39934b4",
+      "public_blob": "b6886baba295a9afddc9efa8874013acf39934b4",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/psram_spi.pio",
+      "development_blob": "042abe94e7d751a89631526060d8418d44609505",
+      "public_blob": "042abe94e7d751a89631526060d8418d44609505",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/serial_transfer.cpp",
+      "development_blob": "65ad0db020917431e2008e4edf3f450df7b75c45",
+      "public_blob": "65ad0db020917431e2008e4edf3f450df7b75c45",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/storage.cpp",
+      "development_blob": "0a154cbc2e6547075add3441a5810cd8420af6a5",
+      "public_blob": "0a154cbc2e6547075add3441a5810cd8420af6a5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/unified_keyboard.cpp",
+      "development_blob": "afd60a393732d6f91f9a0c6ba2d8e51f5861b024",
+      "public_blob": "afd60a393732d6f91f9a0c6ba2d8e51f5861b024",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/usb_descriptors.cpp",
+      "development_blob": "07ea162f0e55f574b22c179b9be3a93c9366169b",
+      "public_blob": "07ea162f0e55f574b22c179b9be3a93c9366169b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/usb_device.cpp",
+      "development_blob": "510512384c61b2dd821ce40a02c63c80b3674a2a",
+      "public_blob": "510512384c61b2dd821ce40a02c63c80b3674a2a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/usb_msc.cpp",
+      "development_blob": "a357c00a597ae25d661521c40f5023335ce4e319",
+      "public_blob": "a357c00a597ae25d661521c40f5023335ce4e319",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/web_firmware_update.cpp",
+      "development_blob": "992df6d8fecbade887e223b2b7fd45e6e5b2e6f4",
+      "public_blob": "992df6d8fecbade887e223b2b7fd45e6e5b2e6f4",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "src/platform/picocalc/wireless.cpp",
+      "development_blob": "581e03b478e2087e356646c6992dc4d8496f1df1",
+      "public_blob": "581e03b478e2087e356646c6992dc4d8496f1df1",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/benchmark_platform.hpp",
+      "development_blob": "94f62356c51e2cef9feba3ab64a9ecabeaafbdd6",
+      "public_blob": "94f62356c51e2cef9feba3ab64a9ecabeaafbdd6",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/bluetooth_device_registry_test.cpp",
+      "development_blob": "4256014a3268187cc605b36392077b762c05e1cf",
+      "public_blob": "4256014a3268187cc605b36392077b762c05e1cf",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/bluetooth_hid_keyboard_core_test.cpp",
+      "development_blob": "3c17b37e6ee0464b95af78b2b509f8c5546c8c72",
+      "public_blob": "3c17b37e6ee0464b95af78b2b509f8c5546c8c72",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/bluetooth_registry_storage_test.cpp",
+      "development_blob": "e511eba855b5e115d8884869232918baf632553d",
+      "public_blob": "e511eba855b5e115d8884869232918baf632553d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/bt_files_stubs/btstack_config.h",
+      "development_blob": "d4ec07bab288a8af7efe24253d777bf80e0fd976",
+      "public_blob": "d4ec07bab288a8af7efe24253d777bf80e0fd976",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/bt_files_stubs/pico/cyw43_arch.h",
+      "development_blob": "ea7f118f8f7fc095f10636aabac77e66d2a60fe5",
+      "public_blob": "ea7f118f8f7fc095f10636aabac77e66d2a60fe5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/control_center_window_test.cpp",
+      "development_blob": "250edcf4ba15b36de8a62d03c3a5c155ebdaf02f",
+      "public_blob": "250edcf4ba15b36de8a62d03c3a5c155ebdaf02f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/data_read_test.cpp",
+      "development_blob": "ef09692166c6e025673e70b4a726d0bfc6b23e1d",
+      "public_blob": "ef09692166c6e025673e70b4a726d0bfc6b23e1d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/editor_model_test.cpp",
+      "development_blob": "9f9b812788e330a0b38ef75b06930f3adcae3f9f",
+      "public_blob": "9f9b812788e330a0b38ef75b06930f3adcae3f9f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/editor_workflow_integration_test.cpp",
+      "development_blob": "6de3a4e56367a76dba513d6ff1c95bb24505e2cb",
+      "public_blob": "26358f27a24204f9a5338992f99c0a01a353c1e1",
+      "intentional_adaptation": true,
+      "reason": "Public host regression projection and matching published fixtures"
+    },
+    {
+      "path": "tests/editor_workflow_model_test.cpp",
+      "development_blob": "f78adf383b58c71bda10e968bee519cf7578292d",
+      "public_blob": "f78adf383b58c71bda10e968bee519cf7578292d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/file_transfer_menu_test.cpp",
+      "development_blob": "63becf7d815e4d7e2094c2a1ec59517731a2071f",
+      "public_blob": "63becf7d815e4d7e2094c2a1ec59517731a2071f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/files_ui_integration_test.cpp",
+      "development_blob": "3ee982b323f4638c4a16fd1728d278b860288cce",
+      "public_blob": "3ee982b323f4638c4a16fd1728d278b860288cce",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/fixtures/tls/ca.pem",
+      "development_blob": "83c09691f7985dc0e3eee0c3d8d7225105d0494c",
+      "public_blob": "83c09691f7985dc0e3eee0c3d8d7225105d0494c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/fixtures/tls/leaf.pem",
+      "development_blob": "f175664a42fb6283b9f6a264c5b97997052e473b",
+      "public_blob": "f175664a42fb6283b9f6a264c5b97997052e473b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/generate_keyboard_input_harness.py",
+      "development_blob": "6b75cb93c85fe9dac07020152b0bbd4b11581dfa",
+      "public_blob": "6b75cb93c85fe9dac07020152b0bbd4b11581dfa",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/host/CMakeLists.txt",
+      "development_blob": "d1aa3f8836912cb2c3c44cf0881107387b4e009a",
+      "public_blob": "c1acd09cd09bf0a4b2261b30fa15d3c9b36e4e0b",
+      "intentional_adaptation": true,
+      "reason": "Public host regression projection and matching published fixtures"
+    },
+    {
+      "path": "tests/host/public-test-inventory.json",
+      "development_blob": null,
+      "public_blob": "3eed51ef5f114184e7996ba6966c18e2b5acf926",
+      "intentional_adaptation": true,
+      "reason": "Public host regression projection and matching published fixtures"
+    },
+    {
+      "path": "tests/host/run_public_tests.py",
+      "development_blob": null,
+      "public_blob": "60243091392268aea913d123f992f5c8ea75a7fb",
+      "intentional_adaptation": true,
+      "reason": "Public host regression projection and matching published fixtures"
+    },
+    {
+      "path": "tests/ime_dictionary_fixture.hpp",
+      "development_blob": "7f3c360ca1d6cdee1cbbc638e4054e6a0df6df3c",
+      "public_blob": "7f3c360ca1d6cdee1cbbc638e4054e6a0df6df3c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/kana_dictionary_test_fixture.hpp",
+      "development_blob": "5d12aed7507da73270e81bdc04f8b962789a5f6d",
+      "public_blob": "5d12aed7507da73270e81bdc04f8b962789a5f6d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/kana_input_test.cpp",
+      "development_blob": "3464560d8743728cc44d49563449c9218605385c",
+      "public_blob": "3464560d8743728cc44d49563449c9218605385c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/keyboard_i2c_fake.hpp",
+      "development_blob": "503c3a9b38e50504bef41b5a98edb1e107134d99",
+      "public_blob": "503c3a9b38e50504bef41b5a98edb1e107134d99",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/keyboard_i2c_recovery_integration_test.cpp",
+      "development_blob": "606a08218eda1d2ee0a45fc2307430b7bf8f099e",
+      "public_blob": "606a08218eda1d2ee0a45fc2307430b7bf8f099e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/keyboard_input_progress_test.cpp",
+      "development_blob": "d9df5397d2b3ba06597a7cba8f1a65dca3a6837d",
+      "public_blob": "d9df5397d2b3ba06597a7cba8f1a65dca3a6837d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/network_operation_test.cpp",
+      "development_blob": "2cd02a93e76e4c9770e236cfd930f94c7233501c",
+      "public_blob": "2cd02a93e76e4c9770e236cfd930f94c7233501c",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/numeric_types_allocation_test.cpp",
+      "development_blob": "1ddbd24f3e99e0920f41b6dbf97dad226044ff38",
+      "public_blob": "1ddbd24f3e99e0920f41b6dbf97dad226044ff38",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/numeric_types_input_test.cpp",
+      "development_blob": "b320c4954b1b69c282a1b59bde086d53cf8f2d38",
+      "public_blob": "b320c4954b1b69c282a1b59bde086d53cf8f2d38",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/performance_benchmark.cpp",
+      "development_blob": "b7ed86bffff48e7feff259ef91d186741036b171",
+      "public_blob": "3f645d6df55d30a26c28e332c243795b4d039181",
+      "intentional_adaptation": true,
+      "reason": "Public host regression projection and matching published fixtures"
+    },
+    {
+      "path": "tests/popup_menu_test.cpp",
+      "development_blob": "54611fb0beb5d0a011fc452cbda4dcc60db31317",
+      "public_blob": "54611fb0beb5d0a011fc452cbda4dcc60db31317",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/popup_stubs/hardware/spi.h",
+      "development_blob": "142ce6e5d12c52ad545afbbf600fe6e980f4d5bd",
+      "public_blob": "142ce6e5d12c52ad545afbbf600fe6e980f4d5bd",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/popup_stubs/pico/stdlib.h",
+      "development_blob": "eaba5b71ddeeb128c3434fefba7532986c5f19ad",
+      "public_blob": "eaba5b71ddeeb128c3434fefba7532986c5f19ad",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/program_protection_test.cpp",
+      "development_blob": "39a570bb9260081a7f809645071b5c09fd8b4158",
+      "public_blob": "39a570bb9260081a7f809645071b5c09fd8b4158",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/program_psram_stubs.cpp",
+      "development_blob": "6be97de4b454098747a92621edaa6e4eac3dfc0d",
+      "public_blob": "6be97de4b454098747a92621edaa6e4eac3dfc0d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/program_storage_test.cpp",
+      "development_blob": "dacc6832c5c57b2fb692023adaaace24b19f86d8",
+      "public_blob": "dacc6832c5c57b2fb692023adaaace24b19f86d8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/prompt_boundary_test.cpp",
+      "development_blob": "933f314c5586f06a75969792be1322a611f20458",
+      "public_blob": "933f314c5586f06a75969792be1322a611f20458",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/release_acceptance_test.py",
+      "development_blob": "f29348ad030f179aa93aa61f0d5b6b1d5c4f93b0",
+      "public_blob": "9af8ce679480a8d98521e14ca3e003b24fb20120",
+      "intentional_adaptation": true,
+      "reason": "Public host regression projection and matching published fixtures"
+    },
+    {
+      "path": "tests/release_package_test.py",
+      "development_blob": "7c5f956aea0c3a68d9b11ff17604175784800fc5",
+      "public_blob": "7c5f956aea0c3a68d9b11ff17604175784800fc5",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/repl_screen_stubs/pico/stdlib.h",
+      "development_blob": "ea89037b9d3460d974c706f172d9dcb9ae8d6734",
+      "public_blob": "ea89037b9d3460d974c706f172d9dcb9ae8d6734",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/runtime_stubs/bluetooth_hid_keyboard.cpp",
+      "development_blob": "76d4c6149706df24a1996e2f517fe5be64b0e882",
+      "public_blob": "76d4c6149706df24a1996e2f517fe5be64b0e882",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/runtime_stubs/editor_workflow_ui.cpp",
+      "development_blob": "ae36914ef51a244d1f674924a668f005b6fa96ea",
+      "public_blob": "ae36914ef51a244d1f674924a668f005b6fa96ea",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/runtime_workspace_test.cpp",
+      "development_blob": "b28bacae61250e5795888916a267684eafc99549",
+      "public_blob": "3dd0c3c40ef278e668f7f6b35aa53acfc22e2d59",
+      "intentional_adaptation": true,
+      "reason": "Public host regression projection and matching published fixtures"
+    },
+    {
+      "path": "tests/status_layout_test.cpp",
+      "development_blob": "1869311b0fab115afdda5d22769c18218aa6f87e",
+      "public_blob": "1869311b0fab115afdda5d22769c18218aa6f87e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/storage_ownership_test.cpp",
+      "development_blob": "691093714a46812225cba24b3e044e0bb624a83e",
+      "public_blob": "691093714a46812225cba24b3e044e0bb624a83e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/system_information_integration_test.cpp",
+      "development_blob": "223b94b9e017490ea6656adde314aaf363a08321",
+      "public_blob": "223b94b9e017490ea6656adde314aaf363a08321",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/system_information_test.cpp",
+      "development_blob": "2e463e1dfdc09744eeffcd1fdd4702887278fd1d",
+      "public_blob": "2e463e1dfdc09744eeffcd1fdd4702887278fd1d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/usb_stubs/pico/usb_reset.h",
+      "development_blob": "cf56071e3441bb15a53558f958305581bf2a5953",
+      "public_blob": "cf56071e3441bb15a53558f958305581bf2a5953",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_cpd_test.py",
+      "development_blob": "2a85078cd6b02b7ff718e530ea731c255afb201e",
+      "public_blob": "2a85078cd6b02b7ff718e530ea731c255afb201e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_dictionary_certificate_test.cpp",
+      "development_blob": "b071f9501f9b1bdd3f6041a6898ed1bb1dad58d8",
+      "public_blob": "b071f9501f9b1bdd3f6041a6898ed1bb1dad58d8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_dictionary_cooperative_service_test.cpp",
+      "development_blob": "8dd42bacfa682a38f3f5ac296114f4cb83de3573",
+      "public_blob": "8dd42bacfa682a38f3f5ac296114f4cb83de3573",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_dictionary_service_test.cpp",
+      "development_blob": "93ae7a502ad7d3bd711832d705a0af9a3f4086e3",
+      "public_blob": "93ae7a502ad7d3bd711832d705a0af9a3f4086e3",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_dictionary_test.cpp",
+      "development_blob": "088a8a2e01c5c5cf909fcd8b3ec7610476f324c8",
+      "public_blob": "088a8a2e01c5c5cf909fcd8b3ec7610476f324c8",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_dictionary_validation_test.cpp",
+      "development_blob": "f9c6543090bbba6f9697e85ca964a0b47e322ae9",
+      "public_blob": "f9c6543090bbba6f9697e85ca964a0b47e322ae9",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_display_test.cpp",
+      "development_blob": "6ed47069c9ebfef402b12fddb22ad53f06e341f3",
+      "public_blob": "6ed47069c9ebfef402b12fddb22ad53f06e341f3",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_files_popup_test.cpp",
+      "development_blob": "ee2b001029fde0fdb08cf3ac5adf6582986f4b1d",
+      "public_blob": "ee2b001029fde0fdb08cf3ac5adf6582986f4b1d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_font_cache_test.cpp",
+      "development_blob": "84f43f329a043d3431d7b40e41e160e3a17565be",
+      "public_blob": "84f43f329a043d3431d7b40e41e160e3a17565be",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_font_service_test.cpp",
+      "development_blob": "3aa54b16d28c62a4b88c9237e81674a435a05494",
+      "public_blob": "3aa54b16d28c62a4b88c9237e81674a435a05494",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_ime_render_budget_test.cpp",
+      "development_blob": "38708a048f6310fade8cf0660c3aebaacc7b3f2f",
+      "public_blob": "38708a048f6310fade8cf0660c3aebaacc7b3f2f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_ime_test.cpp",
+      "development_blob": "b64e4b3fb2d6651e4c36f4ade89d8e55d5ede530",
+      "public_blob": "b64e4b3fb2d6651e4c36f4ade89d8e55d5ede530",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_input_context_test.cpp",
+      "development_blob": "537da5d1e902f3ddc3a1db383a271533bed78a03",
+      "public_blob": "537da5d1e902f3ddc3a1db383a271533bed78a03",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_input_settings_ui_test.cpp",
+      "development_blob": "fe3b3b543d69e4bf5d016e88dad76a79b7a88e98",
+      "public_blob": "fe3b3b543d69e4bf5d016e88dad76a79b7a88e98",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_okurigana_test.cpp",
+      "development_blob": "1e632fa4f529948553d8c20646cf0d5f015ad3a6",
+      "public_blob": "1e632fa4f529948553d8c20646cf0d5f015ad3a6",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_popup_render_test.cpp",
+      "development_blob": "c10f762ab557e9e937f57e2563a03b82cc341518",
+      "public_blob": "c10f762ab557e9e937f57e2563a03b82cc341518",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_preferences_test.cpp",
+      "development_blob": "efbf697204bf6e96cb89882bafeb974ff644503d",
+      "public_blob": "efbf697204bf6e96cb89882bafeb974ff644503d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_prompt_ime_display_test.cpp",
+      "development_blob": "5884ad9fd1a79226a4b4644aa301ab751ade13fb",
+      "public_blob": "5884ad9fd1a79226a4b4644aa301ab751ade13fb",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_repl_screen_test.cpp",
+      "development_blob": "c5c88464725ff066f228ad7733f91be0dff070c6",
+      "public_blob": "c5c88464725ff066f228ad7733f91be0dff070c6",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v096_sha256_test.cpp",
+      "development_blob": "63cb66cc3b32f84d8c1f7fd9e7e72c12bf396754",
+      "public_blob": "63cb66cc3b32f84d8c1f7fd9e7e72c12bf396754",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v097_dictionary_block_service_test.cpp",
+      "development_blob": "b35700eb64d058c0543c1305ebd1ce24a8d83f69",
+      "public_blob": "b35700eb64d058c0543c1305ebd1ce24a8d83f69",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v098_bluetooth_files_test.cpp",
+      "development_blob": "4ece7aaeb0bfc55ab77c0a5bd526957c7c242778",
+      "public_blob": "4ece7aaeb0bfc55ab77c0a5bd526957c7c242778",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v098_bluetooth_files_ui_test.cpp",
+      "development_blob": "015e35737cea260ae48601c46d7470a469439fa3",
+      "public_blob": "015e35737cea260ae48601c46d7470a469439fa3",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v098_bluetooth_opp_test.cpp",
+      "development_blob": "4594dc07077f37bae96821c7fea6225e924de47d",
+      "public_blob": "4594dc07077f37bae96821c7fea6225e924de47d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v098_bmp_preview_test.cpp",
+      "development_blob": "8651bc11f73dfae79a002c67c32dd497334d6657",
+      "public_blob": "8651bc11f73dfae79a002c67c32dd497334d6657",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v098_scroll_test.cpp",
+      "development_blob": "f2064fb6c6ad07b291eeee5b34cbfae43865a57d",
+      "public_blob": "f2064fb6c6ad07b291eeee5b34cbfae43865a57d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v098_uf2_update_test.cpp",
+      "development_blob": "a78b1cf9691481eaf115a32f794bfc579817cba2",
+      "public_blob": "a78b1cf9691481eaf115a32f794bfc579817cba2",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v099_stable_feed_test.py",
+      "development_blob": "892ad82b1f4bb0dfdee42345fb7ff7ebffe73315",
+      "public_blob": "892ad82b1f4bb0dfdee42345fb7ff7ebffe73315",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v099_tls_certificate_test.cpp",
+      "development_blob": "e1c2324a79cdc8cd5a71a6fd01916bca516ec3d6",
+      "public_blob": "e1c2324a79cdc8cd5a71a6fd01916bca516ec3d6",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/v099_web_update_test.cpp",
+      "development_blob": "a3d416ab478315e67d0869b799e638309b1ca02b",
+      "public_blob": "a3d416ab478315e67d0869b799e638309b1ca02b",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/web_update_test_key.cpp",
+      "development_blob": "3ad7fd8bf035dc3c202d1e15a7db453722a57770",
+      "public_blob": "3ad7fd8bf035dc3c202d1e15a7db453722a57770",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tests/wifi_retry_integration_test.cpp",
+      "development_blob": "6b86598585f4745c05df8a1e31365bed73d9d2f2",
+      "public_blob": "6b86598585f4745c05df8a1e31365bed73d9d2f2",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/minimp3/LICENSE",
+      "development_blob": "2c4afabdb632b5d68e60c9fe9fe0b0819676a729",
+      "public_blob": "2c4afabdb632b5d68e60c9fe9fe0b0819676a729",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/minimp3/minimp3.h",
+      "development_blob": "9fbd4d2cc50c06cc3e63dcafdd506dc6512b2103",
+      "public_blob": "9fbd4d2cc50c06cc3e63dcafdd506dc6512b2103",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/minimp3/minimp3_ex.h",
+      "development_blob": "fb49a267e91d40084c7200297c2cc5a599c7678f",
+      "public_blob": "fb49a267e91d40084c7200297c2cc5a599c7678f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/monocypher/LICENCE.md",
+      "development_blob": "9d69ad72ec113a743264d34dd86a5c04d0c42d35",
+      "public_blob": "9d69ad72ec113a743264d34dd86a5c04d0c42d35",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/monocypher/README.md",
+      "development_blob": "9421e869b5502b73124d2041310c4789ff301cba",
+      "public_blob": "9421e869b5502b73124d2041310c4789ff301cba",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/monocypher/monocypher-ed25519.c",
+      "development_blob": "4fdd07641e1c4d54a348e95d0ab05c28f84654a6",
+      "public_blob": "4fdd07641e1c4d54a348e95d0ab05c28f84654a6",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/monocypher/monocypher-ed25519.h",
+      "development_blob": "d7aa004123e1d38b891fdabd4171fbf9957242ae",
+      "public_blob": "d7aa004123e1d38b891fdabd4171fbf9957242ae",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/monocypher/monocypher.c",
+      "development_blob": "c7c5450e84e4dffda44514d9f918162f1830de56",
+      "public_blob": "c7c5450e84e4dffda44514d9f918162f1830de56",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/monocypher/monocypher.h",
+      "development_blob": "cf635e88e4f5851e1f58a9e2b3e85b8029a73861",
+      "public_blob": "cf635e88e4f5851e1f58a9e2b3e85b8029a73861",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/shinonome/AUTHORS.EUC-JP",
+      "development_blob": "8a447a135be5701f808103adeb1044da9a0f629d",
+      "public_blob": "8a447a135be5701f808103adeb1044da9a0f629d",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/shinonome/AUTHORS.utf8.txt",
+      "development_blob": "209e78fa76cc43145f643c1077623b1d7d3a1002",
+      "public_blob": "209e78fa76cc43145f643c1077623b1d7d3a1002",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/shinonome/LICENSE.EUC-JP",
+      "development_blob": "96c210e5ac89f96c8bacd554a07aa1fd9fe5ca64",
+      "public_blob": "96c210e5ac89f96c8bacd554a07aa1fd9fe5ca64",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/shinonome/LICENSE.utf8.txt",
+      "development_blob": "3f9fd42d480d286001418cc46a75fcc26600bffe",
+      "public_blob": "3f9fd42d480d286001418cc46a75fcc26600bffe",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/shinonome/README.md",
+      "development_blob": "f05806c57b8a2a33c0938697f081e70eea88f131",
+      "public_blob": "f05806c57b8a2a33c0938697f081e70eea88f131",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/shinonome/shnm8x16r.bdf",
+      "development_blob": "e8b8c5f3104749e6134b17bcfaa9f6c9b6868a01",
+      "public_blob": "e8b8c5f3104749e6134b17bcfaa9f6c9b6868a01",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/shinonome/shnmk16.bdf",
+      "development_blob": "9518d7e5dc600c2e8cdaea7ebcfd53be55f9ad90",
+      "public_blob": "9518d7e5dc600c2e8cdaea7ebcfd53be55f9ad90",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/shinonome/shnmk16min.bdf",
+      "development_blob": "79383d84f9a31dd5c8bd46fbc9f841f1eac4fb95",
+      "public_blob": "79383d84f9a31dd5c8bd46fbc9f841f1eac4fb95",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/skk/COPYING",
+      "development_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+      "public_blob": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/skk/PROVENANCE.md",
+      "development_blob": "9944f078b47e1ef016566dbdd16e5121bd241b68",
+      "public_blob": "9944f078b47e1ef016566dbdd16e5121bd241b68",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/skk/README.md",
+      "development_blob": "3a156a0e1f2aa6658a553f0ee5e6750ae3889066",
+      "public_blob": "3a156a0e1f2aa6658a553f0ee5e6750ae3889066",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/skk/SHA256SUMS",
+      "development_blob": "cf0a3db48b0efeae056b5f998fb476d5ca3599f3",
+      "public_blob": "cf0a3db48b0efeae056b5f998fb476d5ca3599f3",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/skk/SHA256SUMS.L",
+      "development_blob": "74b509ab4b7df2596e44e01638261a40ba11dab7",
+      "public_blob": "74b509ab4b7df2596e44e01638261a40ba11dab7",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/skk/SKK-JISYO.L",
+      "development_blob": "87f846bd57174ed0968475c7015c520abf32558f",
+      "public_blob": "87f846bd57174ed0968475c7015c520abf32558f",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/skk/SKK-JISYO.M",
+      "development_blob": "cb99d3ddb9eaac006685dea6ffc18d6a99d64380",
+      "public_blob": "cb99d3ddb9eaac006685dea6ffc18d6a99d64380",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/skk/committers.md",
+      "development_blob": "2ba36aef75d9812143687e3fd609e3b449a469ce",
+      "public_blob": "2ba36aef75d9812143687e3fd609e3b449a469ce",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "third_party/tls-roots/README.md",
+      "development_blob": "6d0313a53b8d0131e79711b97e088f7a31df4a4e",
+      "public_blob": "6d0313a53b8d0131e79711b97e088f7a31df4a4e",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tools/build_cpd.py",
+      "development_blob": "3842367b403a1e15d7740c3ccf3e8c89e4151d61",
+      "public_blob": "3842367b403a1e15d7740c3ccf3e8c89e4151d61",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tools/build_cpf16.py",
+      "development_blob": "0b29e4c6862a1059c7a2ce9543a9ba4e6172ebed",
+      "public_blob": "0b29e4c6862a1059c7a2ce9543a9ba4e6172ebed",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tools/build_dictionary_trust.py",
+      "development_blob": "19a545adf9a715578bd461d74285af60dee80de7",
+      "public_blob": "19a545adf9a715578bd461d74285af60dee80de7",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tools/firmware_flash_guard.ld",
+      "development_blob": "88b92a40fed892b7d267c63ac94e47585c77d16a",
+      "public_blob": "88b92a40fed892b7d267c63ac94e47585c77d16a",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tools/firmware_manifest.py",
+      "development_blob": "13c46bbca1e3be2ffc7cd3b92ff8663407e3d155",
+      "public_blob": "13c46bbca1e3be2ffc7cd3b92ff8663407e3d155",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tools/generate_manual_pdfs.py",
+      "development_blob": "9951f363f4b83c50bbea07ee7af4082f226c6dbc",
+      "public_blob": "9951f363f4b83c50bbea07ee7af4082f226c6dbc",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tools/publish_release.py",
+      "development_blob": null,
+      "public_blob": "846395f6201a474cd9be6fe7a07d80e0179b4d65",
+      "intentional_adaptation": true,
+      "reason": "Public release tooling or version provenance"
+    },
+    {
+      "path": "tools/requirements-manuals.txt",
+      "development_blob": "895a089573928f22190a0dd006e2f563847a5183",
+      "public_blob": "895a089573928f22190a0dd006e2f563847a5183",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tools/validate_manual_reference.py",
+      "development_blob": "74e6293bfafe08b5f44db2a8dacea5d45a70a551",
+      "public_blob": "74e6293bfafe08b5f44db2a8dacea5d45a70a551",
+      "intentional_adaptation": false,
+      "reason": null
+    },
+    {
+      "path": "tools/validate_release_docs.py",
+      "development_blob": "4316e525b2643563e14945f3d5c85afe80755575",
+      "public_blob": "6c7801818b4e352769b154d22bb23bb827a3d17b",
+      "intentional_adaptation": true,
+      "reason": "Public historical PDF hash and release layout"
+    },
+    {
+      "path": "tools/validate_release_package.py",
+      "development_blob": "ec5cc96ff893ed43b7d65d8a2db07fc29b10c55b",
+      "public_blob": "ec5cc96ff893ed43b7d65d8a2db07fc29b10c55b",
+      "intentional_adaptation": false,
+      "reason": null
+    }
+  ]
+}

@@ -1,4 +1,7 @@
 #include "platform.hpp"
+#include "ime_overlay.hpp"
+#include "dictionary_preferences.hpp"
+#include "utf8_text_layout.hpp"
 #include "psram.hpp"
 #include "picocalc_display.hpp"
 #include "picocalc_keyboard.hpp"
@@ -78,6 +81,7 @@ enum class CommandInputSource : std::uint8_t { None, Local, Serial };
 CommandInputSource command_input_source = CommandInputSource::None;
 bool command_input_active = false;
 int pending_command_key = -1;
+bool pending_command_shift = false, pending_command_repeat = false;
 enum class RuntimeTerminalSource : std::uint8_t { None, Serial };
 RuntimeTerminalSource runtime_terminal_source = RuntimeTerminalSource::None;
 
@@ -193,6 +197,17 @@ void init() {
     picocalc::keyboard::set_lcd_backlight(160);
 
     picocalc::display::init();
+    shift_text16_rows=picocalc::display::shift_text16_rows;
+    text_overlay={picocalc::display::draw_utf8_text_rect,picocalc::display::restore_text_overlay,picocalc::display::capture_text_overlay,picocalc::display::release_text_overlay};
+    input_prefix_overlay={picocalc::display::hide_input_prefix,picocalc::display::restore_input_prefix};
+    erase_input_cursor=[] { picocalc::display::set_cursor_visible(false); };
+    input_footer={picocalc::display::begin_input_footer,picocalc::display::draw_input_footer,picocalc::display::end_input_footer,
+                  picocalc::display::clear_normal_function_keys_for_execution};
+    overlay_storage={
+        [](std::uint32_t bytes,std::uint32_t& address,std::uint32_t& allocated) {
+            return psram::claim(psram::Client::TextOverlay,bytes,address,allocated);
+        },psram::read,psram::write,[]() { psram::release(psram::Client::TextOverlay); }
+    };
     picocalc::display::set_text_color(0x00ff00, 0x000000);
     audio_init();
 }
@@ -418,6 +433,23 @@ void draw_text_row(
     std::uint32_t background
 ) {
     picocalc::display::draw_text_row(row, text, foreground, background);
+}
+
+void draw_legacy_text_row(
+    int row,
+    const char* text,
+    std::uint32_t foreground,
+    std::uint32_t background
+) {
+    picocalc::display::draw_legacy_text_row(row, text, foreground, background);
+}
+
+void fill_legacy_rect(int x, int y, int width, int height, std::uint32_t rgb) {
+    picocalc::display::fill_legacy_rect(x, y, width, height, rgb);
+}
+void draw_legacy_text_rect(int x, int y, int width, int height, const char* text,
+                           std::uint32_t foreground, std::uint32_t background) {
+    picocalc::display::draw_legacy_text_rect(x, y, width, height, text, foreground, background);
 }
 
 void draw_text_span(
@@ -789,12 +821,11 @@ int cursor_row() {
 }
 
 int text_columns() {
-    return picocalc::display::text_columns;
+    return picocalc::display::runtime_columns();
 }
 
 int text_rows() {
-    return picocalc::display::text_rows -
-        (picocalc::display::function_key_bar_enabled() ? 1 : 0);
+    return picocalc::display::runtime_rows();
 }
 
 void set_cursor_visible(bool visible) {
@@ -1226,16 +1257,16 @@ int read_command_source(CommandInputSource source,unsigned timeout_us){
  if(source==CommandInputSource::Serial)return console_uses_serial()?console_serial_read(timeout_us,true):-1;
  return -1;
 }
-int decode_terminal_key(int c,CommandInputSource source){
- if(c==0x7f)c=0x08;if(c!=0x1b)return c;
- const int c2=read_command_source(source,30000);
- if(c2=='O'){const int c3=read_command_source(source,30000);return c3>='P'&&c3<='S'?0x81+(c3-'P'):0x1b;}
- if(c2!='[')return 0x1b;const int c3=read_command_source(source,30000);
+int decode_terminal_key(int c,CommandInputSource source,unsigned timeout_us=30000){
+ if(c==0x7f)c=0x08;if(c>=0x80 && c<=0xff)return utf8::kSerialTextByte|c;if(c!=0x1b)return c;
+ const int c2=read_command_source(source,timeout_us);
+ if(c2=='O'){const int c3=read_command_source(source,timeout_us);return c3>='P'&&c3<='S'?0x81+(c3-'P'):0x1b;}
+ if(c2!='[')return 0x1b;const int c3=read_command_source(source,timeout_us);
  if(c3=='A')return 0xb5;if(c3=='B')return 0xb6;if(c3=='C')return 0xb7;if(c3=='D')return 0xb4;if(c3=='H')return 0xd2;if(c3=='F')return 0xd5;
- if(c3=='3')return read_command_source(source,30000)=='~'?0xd4:0x1b;
- if(c3=='5')return read_command_source(source,30000)=='~'?0xd6:0x1b;
- if(c3=='6')return read_command_source(source,30000)=='~'?0xd7:0x1b;
- if(c3=='1'||c3=='2'){const int c4=read_command_source(source,30000),c5=read_command_source(source,30000);if(c4>='0'&&c4<='9'&&c5=='~'){const int code=(c3-'0')*10+(c4-'0');if(code==15)return 0x85;if(code==17)return 0x86;if(code==18)return 0x87;if(code==19)return 0x88;if(code==20)return 0x89;if(code==21)return 0x90;}}
+ if(c3=='3')return read_command_source(source,timeout_us)=='~'?0xd4:0x1b;
+ if(c3=='5')return read_command_source(source,timeout_us)=='~'?0xd6:0x1b;
+ if(c3=='6')return read_command_source(source,timeout_us)=='~'?0xd7:0x1b;
+ if(c3=='1'||c3=='2'){const int c4=read_command_source(source,timeout_us),c5=read_command_source(source,timeout_us);if(c3=='1'&&c4==';'&&c5=='2'){const int arrow=read_command_source(source,timeout_us);if(arrow=='A'||arrow=='B'){command_event_shift=1;return arrow=='A'?0xb5:0xb6;}return 0x1b;}if(c4>='0'&&c4<='9'&&c5=='~'){const int code=(c3-'0')*10+(c4-'0');if(code==15)return 0x85;if(code==17)return 0x86;if(code==18)return 0x87;if(code==19)return 0x88;if(code==20)return 0x89;if(code==21)return 0x90;}}
  return 0x1b;
 }
 void collect_navigation_burst(
@@ -1260,7 +1291,11 @@ void collect_navigation_burst(
         } else if (next >= 0) {
             // Preserve a key pressed during the navigation burst. The matching
             // release normally ends the loop before the following key is read.
-            if (pending_command_key < 0) pending_command_key = next;
+            if (pending_command_key < 0) {
+                pending_command_key = next;
+                pending_command_shift=unified_keyboard::last_key_shift();
+                pending_command_repeat=unified_keyboard::last_key_repeat();
+            }
             break;
         }
 
@@ -1275,10 +1310,12 @@ void collect_navigation_burst(
 
 namespace { bool command_key_repeat = false; }
 bool last_key_repeat() { return command_key_repeat; }
-int get_char_timeout(std::uint32_t milliseconds){
+namespace {
+int get_char_impl(std::uint32_t milliseconds,bool poll){
  const auto input_started = to_ms_since_boot(get_absolute_time());
- command_key_repeat=false;
- if(serial_transfer_active())return -1;constexpr uint32_t blink_ms=500;bool cursor_visible=true;if(console_uses_lcd())picocalc::display::set_cursor_visible(true);uint32_t next_blink=to_ms_since_boot(get_absolute_time())+blink_ms;static bool last_shift_held=false;
+ command_key_repeat=false;command_event_shift=0;
+ auto draw_cursor=[](bool visible){if(console_uses_lcd())picocalc::display::set_cursor_visible(visible);};
+ if(serial_transfer_active())return -1;constexpr uint32_t blink_ms=500;bool cursor_visible=command_input_cursor_enabled && !poll;draw_cursor(cursor_visible);uint32_t next_blink=to_ms_since_boot(get_absolute_time())+blink_ms;static bool last_shift_held=false;static std::uint32_t next_poll_keyboard_ms=0;
  while(true){
   // Poll USB/UART before I2C work and background callbacks.
   int c=-1;CommandInputSource source=command_input_source;
@@ -1288,18 +1325,40 @@ int get_char_timeout(std::uint32_t milliseconds){
      picocalc::keyboard::diagnostics().health==picocalc::keyboard::Health::Lost)
       source=CommandInputSource::None;
   if(source==CommandInputSource::None||source==CommandInputSource::Serial){c=console_uses_serial()?console_serial_read(0,source==CommandInputSource::Serial):-1;if(c>=0)source=CommandInputSource::Serial;}
-  if(c>=0){auto& filter=serial_crlf_filter;if(filter.should_ignore(c))continue;if(command_input_active)command_input_source=source;c=decode_terminal_key(c,source);if(console_uses_lcd())picocalc::display::set_cursor_visible(false);return c;}
+  if(c>=0){auto& filter=serial_crlf_filter;if(filter.should_ignore(c)){if(poll)return -1;continue;}if(command_input_active)command_input_source=source;c=decode_terminal_key(c,source,poll?0u:30000u);draw_cursor(false);return c;}
   if(background_service_callback)background_service_callback(background_service_context);
-  int key=-1;if(pending_command_key>=0){key=pending_command_key;pending_command_key=-1;}else if(command_input_source==CommandInputSource::None||command_input_source==CommandInputSource::Local)key=unified_keyboard::read_key();
+  bool from_pending=false;int key=-1;if(pending_command_key>=0){key=pending_command_key;pending_command_key=-1;from_pending=true;}else if(command_input_source==CommandInputSource::None||command_input_source==CommandInputSource::Local){
+   const auto now=to_ms_since_boot(get_absolute_time());
+   if(!poll || static_cast<std::int32_t>(now-next_poll_keyboard_ms)>=0 || picocalc::keyboard::poll_pending()) {
+    if(poll)next_poll_keyboard_ms=now+200u;
+    key=unified_keyboard::read_key();
+   }
+  }
   const bool shift=unified_keyboard::shift_held();if(shift!=last_shift_held){last_shift_held=shift;if(status_refresh_callback)status_refresh_callback(status_refresh_context);}
-  if(key==picocalc::keyboard::key_hotkey_screenshot){if(screenshot_callback)screenshot_callback(screenshot_context);continue;}
-  if(key==picocalc::keyboard::key_hotkey_sleep){if(console_uses_lcd())picocalc::display::set_cursor_visible(false);enter_sleep_mode();cursor_visible=true;if(console_uses_lcd())picocalc::display::set_cursor_visible(true);next_blink=to_ms_since_boot(get_absolute_time())+blink_ms;continue;}
-  if(key==0xc1){if(status_refresh_callback)status_refresh_callback(status_refresh_context);continue;}
-  if(key>=0){command_key_repeat=unified_keyboard::last_key_repeat();audio_key_click();if(command_input_active&&command_input_source==CommandInputSource::None)command_input_source=CommandInputSource::Local;if(console_uses_lcd())picocalc::display::set_cursor_visible(false);return key;}
-  const uint32_t now=to_ms_since_boot(get_absolute_time());if(milliseconds && static_cast<uint32_t>(now-input_started)>=milliseconds){if(console_uses_lcd())picocalc::display::set_cursor_visible(false);return -1;}if(static_cast<int32_t>(now-next_blink)>=0){cursor_visible=!cursor_visible;if(console_uses_lcd())picocalc::display::set_cursor_visible(cursor_visible);next_blink=now+blink_ms;}sleep_ms(4);
+  // read_battery only queues bounded work in the keyboard poller. Refresh on
+  // a changed good sample, including the first sample after the boot quiet
+  // window, so BAT need not wait for another command or Shift press.
+  if(status_refresh_callback && status_area_enabled()) {
+   static int last_battery=-1;static bool last_charging=false;
+   int battery=-1;bool charging=false;
+   if(get_battery_status(battery,charging) &&
+      (battery!=last_battery || charging!=last_charging)) {
+    last_battery=battery;last_charging=charging;
+    status_refresh_callback(status_refresh_context);
+   }
+  }
+  if(key==picocalc::keyboard::key_hotkey_screenshot){if(screenshot_callback)screenshot_callback(screenshot_context);if(poll)return -1;continue;}
+  if(key==picocalc::keyboard::key_hotkey_sleep){draw_cursor(false);enter_sleep_mode();cursor_visible=command_input_cursor_enabled;draw_cursor(cursor_visible);next_blink=to_ms_since_boot(get_absolute_time())+blink_ms;if(poll)return -1;continue;}
+  if(key==0xc1){if(status_refresh_callback)status_refresh_callback(status_refresh_context);if(poll)return -1;continue;}
+  if(key>=0){command_key_repeat=from_pending?pending_command_repeat:unified_keyboard::last_key_repeat();command_event_shift=from_pending?pending_command_shift:unified_keyboard::last_key_shift();audio_key_click();if(command_input_active&&command_input_source==CommandInputSource::None)command_input_source=CommandInputSource::Local;draw_cursor(false);return key;}
+  if(!poll && !program_execution_depth)kana_dictionary::prepare_idle();
+  const uint32_t now=to_ms_since_boot(get_absolute_time());if(poll || (milliseconds && static_cast<uint32_t>(now-input_started)>=milliseconds)){draw_cursor(false);return -1;}if(static_cast<int32_t>(now-next_blink)>=0){cursor_visible=command_input_cursor_enabled && !cursor_visible;draw_cursor(cursor_visible);next_blink=now+blink_ms;}sleep_ms(4);
  }
 }
 
+} // namespace
+int get_char_timeout(std::uint32_t milliseconds) { return get_char_impl(milliseconds,false); }
+int poll_char() { return get_char_impl(0,true); }
 int get_char() { return get_char_timeout(0); }
 
 } // namespace rmb::platform

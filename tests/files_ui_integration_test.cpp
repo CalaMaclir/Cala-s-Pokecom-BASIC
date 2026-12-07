@@ -9,6 +9,17 @@ std::vector<rmb::storage::DirectoryEntry> listing;
 std::vector<std::array<UiRow,40>> frames;
 std::vector<std::size_t> skips;
 bool nested=false,preview_nested=false,shrink=false;
+const UiRow& find_row(const std::array<UiRow,40>& screen,const char* prefix) {
+    const auto found=std::find_if(screen.begin(),screen.end(),[&](const UiRow& row) {
+        return row.text.rfind(prefix,0)==0;
+    });
+    assert(found!=screen.end());return *found;
+}
+void assert_picker_bounds() {
+    assert(!ui_popup_rects.empty());
+    for(const auto& rect:ui_popup_rects)
+        assert(rect[0]>=8&&rect[1]>=24&&rect[0]+rect[2]<=312&&rect[1]+rect[3]<=304);
+}
 rmb::storage::DirectoryEntry entry(const char* name,bool directory=false,std::uint32_t size=123) {
     rmb::storage::DirectoryEntry e{};std::snprintf(e.name,sizeof(e.name),"%s",name);e.directory=directory;e.size=size;return e;
 }
@@ -61,6 +72,7 @@ int main() {
     rmb::Repl repl;
     auto keys=[&](std::vector<int> k) {
         editor_keys=std::move(k);editor_key_index=0;frames.clear();
+        ui_popup_rects.clear();ui_popup_texts.clear();
         ui_before_key=[&](){frames.push_back(ui_rows);if(editor_key_index==5)shrink=true;};
         repl.draw_menu_header(nullptr,nullptr);
     };
@@ -68,7 +80,7 @@ int main() {
              entry("a_very_long_file_name_that_must_be_compacted_with_its_basename.bas",false,4294967295u)};
     for(int theme=0;theme<3;++theme) {
         repl.settings_.theme=theme;shrink=false;
-        keys({0xd2,0xb6,0xb6,0xb7,0xb4,'f',0xb1});assert(!repl.menu_files());
+        keys({'f',0xb6,0xb6,0xb7,0xb4,'f',0xb1});assert(!repl.menu_files());
         bool directory=false,file=false,selected=false,restored=false,blank=false;
         for(const auto& screen:frames) {
             for(int row=7;row<29;++row) {
@@ -87,22 +99,36 @@ int main() {
     keys({0x0a,0x0a,0x0a});ui_before_key=[&](){frames.push_back(ui_rows);};
     char chosen[80]={};assert(repl.pick_program_file(chosen,sizeof(chosen)));
     assert(std::string(chosen)=="sample/test/program.bas");
-    assert(frames.back()[6].text=="/sample/test");
-    assert(frames.back()[7].text.rfind("      program.bas",0)==0);
-    keys({0x0a,0x0a,0x0a});ui_before_key=[&](){frames.push_back(ui_rows);};
+    assert_picker_bounds();
+    assert(find_row(frames.back(),"/sample/test").text=="/sample/test");
+    const auto& program=find_row(frames.back(),"      program.bas");
+    assert(program.text.size()==48&&program.fg==0xffffff);
+    // HOME keeps its picker meaning, returning to root before opening again.
+    keys({0x0a,0x0a,0xd2,0x0a,0x0a,0x0a});ui_before_key=[&](){frames.push_back(ui_rows);};
     assert(repl.pick_transfer_file(chosen,sizeof(chosen),"SEND FILE"));
     assert(std::string(chosen)=="sample/test/program.bas");
+    assert_picker_bounds();
+    assert(find_row(frames[3],"/").text=="/");
+    assert(find_row(frames[3],"[DIR] sample").fg==0xffffff);
     nested=false;listing.clear();skips.clear();
     for(int i=0;i<130;++i){char name[40];std::snprintf(name,sizeof(name),"F%03d.bas",i);listing.push_back(entry(name));}
     std::vector<int> sequence(129,0xb6);sequence.push_back(0xb1);keys(sequence);
     ui_before_key=[&](){frames.push_back(ui_rows);};
     assert(!repl.pick_transfer_file(chosen,sizeof(chosen),"SEND FILE"));
     assert(std::find(skips.begin(),skips.end(),128)!=skips.end());
-    assert(frames.back()[7].text.substr(6,8)=="F128.bas");
+    assert_picker_bounds();
+    assert(find_row(frames.back(),"      F128.bas").fg!=0xffffff);
+    assert(find_row(frames.back(),"      F129.bas").fg==0xffffff);
     listing.clear();keys({0xb1});ui_before_key=[&](){frames.push_back(ui_rows);};
     assert(!repl.pick_program_file(chosen,sizeof(chosen)));
-    assert(frames.back()[7].text.rfind("(EMPTY DIRECTORY)",0)==0);
-    for(int r=8;r<32;++r)assert(frames.back()[r].text==std::string(53,' '));
+    assert_picker_bounds();
+    const auto& empty=find_row(frames.back(),"(EMPTY DIRECTORY)");
+    const auto empty_row=&empty-frames.back().data();
+    assert(empty.text.size()==48);
+    for(int r=1;r<25;++r) {
+        const auto& blank=frames.back()[empty_row+r];
+        assert(blank.text==std::string(48,' ')&&blank.bg==0x102030);
+    }
     ui_before_key=nullptr;
     // The bottom F-key stays basename-only; the console action reports a path.
     std::strcpy(repl.settings_.quick[0].filename,"sample/test/program.bas");
@@ -116,7 +142,8 @@ int main() {
     // Preview input owns stop/pause presses. The following independent press
     // retains normal Files meaning, while hardware repeats remain consumed.
     listing={entry("song.wav"),entry("second.mp3")};
-    const std::vector<int> stop_keys={0xb1,0x1b,'p','P',13,10,8,127,3,0xb4,0xb7,0xd2,0xd4,
+    // HOME is now a read-only popup toggle, tested by v096-files-popup-test.
+    const std::vector<int> stop_keys={0xb1,0x1b,'p','P',13,10,8,127,3,0xb4,0xb7,0xd4,
         'r','R','e','E','n','N','m','M','f','F',0x81,0x82,0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x90};
     for(const int stop:stop_keys) {
         nested=false;shrink=false;skips.clear();

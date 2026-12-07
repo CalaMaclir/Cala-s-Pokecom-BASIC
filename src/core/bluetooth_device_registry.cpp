@@ -28,7 +28,7 @@ bool DeviceRegistryCore::upsert(
     Profile profile,
     std::uint8_t address_type
 ) {
-    if (!address || empty_address(address) || !is_keyboard_profile(profile)) {
+    if (!address || empty_address(address) || !is_supported_profile(profile)) {
         return false;
     }
 
@@ -48,6 +48,10 @@ bool DeviceRegistryCore::upsert(
     if (index == kCapacity) return false;
 
     DeviceRecord& record = records_[index];
+    // A PC that was also registered as a Classic keyboard must not erase that
+    // existing profile when first used for OPP. Profile IDs/bonds stay stable.
+    if (record.profile != Profile::Unknown && record.profile != profile &&
+        (record.profile == Profile::FilePush || profile == Profile::FilePush)) return false;
     std::memcpy(record.address, address, sizeof(record.address));
     record.address_type = address_type;
     if (name && *name) {

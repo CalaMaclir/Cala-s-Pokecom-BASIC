@@ -1,3 +1,4 @@
+#include "utf8.hpp"
 #include "editor_model.hpp"
 #include "editor_perf.hpp"
 #include "basic_lexical.hpp"
@@ -133,6 +134,7 @@ void EditorModel::configure_viewport(
 }
 
 bool EditorModel::begin() {
+    for(auto& entry:row_layouts_) entry.valid=false;
     index_ = 0;
     number_ = 0;
     length_ = 0;
@@ -150,7 +152,7 @@ bool EditorModel::begin() {
     history_fault_ = false;
     if (history_ready()) history_->clear();
     find_term_[0] = '\0';
-    body_[0] = '\0';
+    body_[0] = '\0';body_non_ascii_=false;
     error_ = "OK";
     if (document_.line_count() == 0) return true;
     return load_index(0, false);
@@ -191,6 +193,7 @@ bool EditorModel::load_index(
     bool preserve_visual_column,
     bool synchronize_viewport
 ) {
+    if(has_line_) remember_layout(index_,body_,length_);
     if (index >= document_.line_count()) return fail("BAD LINE INDEX");
     std::int32_t number = 0;
     std::size_t length = 0;
@@ -201,9 +204,11 @@ bool EditorModel::load_index(
     }
     if (length >= sizeof(body_)) return fail("SD LINE TOO LONG");
     std::memcpy(body_, source, length + 1);
+    body_non_ascii_=utf8::has_non_ascii(body_,length);
     index_ = index;
     number_ = number;
     length_ = length;
+    remember_layout(index_,body_,length_);
     has_line_ = true;
     line_dirty_ = false;
     if (preserve_visual_column) {
@@ -218,35 +223,45 @@ bool EditorModel::load_index(
 }
 
 std::size_t EditorModel::visual_row_count(std::size_t index) const {
-    std::int32_t number = 0;
-    std::size_t length = 0;
-    if (index == index_ && has_line_) {
-        number = number_;
-        length = length_;
-    } else {
-        editor_perf::metadata_read();
-        if (!document_.line_metadata(index, number, length)) return 1;
+    if(index==index_ && has_line_) {
+        if(!body_non_ascii_) return std::max<std::size_t>(1,(length_+visible_body_columns_-1)/visible_body_columns_);
+        return utf8::visual_cursor(body_,length_,length_,visible_body_columns_,screen_mode_).row+1;
     }
-    return std::max<std::size_t>(
-        1, (length + visible_body_columns_ - 1) / visible_body_columns_);
+    std::int32_t number=0;std::size_t length=0;
+    editor_perf::metadata_read();
+    if(!document_.line_metadata(index,number,length)) return 1;
+    for(const auto& entry:row_layouts_)
+        if(entry.valid && entry.index==index && entry.length==length && entry.width==visible_body_columns_ && entry.mode==screen_mode_) return entry.rows;
+    const char* text=nullptr;
+    if(!line_view(index,number,text,length)) return 1;
+    remember_layout(index,text,length);
+    return utf8::visual_cursor(text,length,length,visible_body_columns_,screen_mode_).row+1;
+}
+
+void EditorModel::remember_layout(std::size_t index,const char* text,std::size_t length) const {
+    auto& entry=row_layouts_[index%32];
+    entry={index,length,visible_body_columns_,
+        utf8::visual_cursor(text,length,length,visible_body_columns_,screen_mode_).row+1,screen_mode_,true};
 }
 
 EditorVisualPosition EditorModel::current_visual_position() const {
-    if (!has_line_) return {};
-    if (cursor_ == length_ && length_ != 0 &&
-        length_ % visible_body_columns_ == 0) {
-        return {index_, length_ / visible_body_columns_ - 1};
+    if(!has_line_) return {};
+    if(!body_non_ascii_) {
+        if(cursor_==length_ && length_ && length_%visible_body_columns_==0)
+            return {index_,length_/visible_body_columns_-1};
+        return {index_,cursor_/visible_body_columns_};
     }
-    return {index_, cursor_ / visible_body_columns_};
+    return {index_,utf8::visual_cursor(body_,length_,cursor_,visible_body_columns_,screen_mode_).row};
 }
 
 std::size_t EditorModel::cursor_visual_column() const {
-    if (!has_line_) return 0;
-    if (cursor_ == length_ && length_ != 0 &&
-        length_ % visible_body_columns_ == 0) {
-        return visible_body_columns_ - 1;
+    if(!has_line_) return 0;
+    if(!body_non_ascii_) {
+        if(cursor_==length_ && length_ && length_%visible_body_columns_==0)
+            return visible_body_columns_-1;
+        return cursor_%visible_body_columns_;
     }
-    return cursor_ % visible_body_columns_;
+    return utf8::visual_cursor(body_,length_,cursor_,visible_body_columns_,screen_mode_).column;
 }
 
 bool EditorModel::next_visual_position(
@@ -300,13 +315,7 @@ std::size_t EditorModel::cursor_for_visual_row(
     std::size_t subrow,
     std::size_t visual_column
 ) const {
-    const std::size_t start = subrow * visible_body_columns_;
-    if (start >= length_) return length_;
-    const std::size_t end = std::min(
-        length_, start + visible_body_columns_);
-    std::size_t last = end;
-    if (end < length_) --last;
-    return std::min(start + visual_column, last);
+    return utf8::visual_offset(body_,length_,subrow,visual_column,visible_body_columns_,screen_mode_);
 }
 
 void EditorModel::normalize_visual_top() {
@@ -380,7 +389,7 @@ bool EditorModel::move_left() {
     history_boundary();
     if (!has_line_ || cursor_ == 0) return false;
     const EditorVisualPosition previous = current_visual_position();
-    --cursor_;
+    cursor_ = body_non_ascii_ ? utf8::previous(body_,length_,cursor_) : cursor_-1;
     preferred_visual_column_ = cursor_visual_column();
     update_navigation_view(previous, current_visual_position());
     return true;
@@ -390,7 +399,7 @@ bool EditorModel::move_right() {
     history_boundary();
     if (!has_line_ || cursor_ >= length_) return false;
     const EditorVisualPosition previous = current_visual_position();
-    ++cursor_;
+    cursor_ = body_non_ascii_ ? utf8::next(body_,length_,cursor_) : cursor_+1;
     preferred_visual_column_ = cursor_visual_column();
     update_navigation_view(previous, current_visual_position());
     return true;
@@ -501,31 +510,43 @@ bool EditorModel::move_page(int direction) {
 }
 
 bool EditorModel::insert_char(char value) {
-    if (!has_line_) return fail("PROGRAM EMPTY - INSERT LINE FIRST");
-    if (value < 0x20 || value > 0x7e) return false;
-    if (length_ >= document_.max_body_length()) {
-        return fail(document_.max_body_length() < 2047
-            ? "LINE TOO LONG FOR RAM PROGRAM STORAGE"
-            : "SD LINE TOO LONG");
-    }
-    const bool new_group = !history_group_matches(EditGroup::Insert);
-    if (new_group) capture_current(history_snapshot_);
-    std::memmove(body_ + cursor_ + 1, body_ + cursor_, length_ - cursor_ + 1);
-    body_[cursor_++] = value;
-    ++length_;
-    preferred_visual_column_ = cursor_visual_column();
-    line_dirty_ = true;
-    if (new_group) record_edit(history_snapshot_, EditGroup::Insert);
-    else edit_group_cursor_ = cursor_;
-    ensure_visual_cursor_visible();
-    error_ = "OK";
-    return true;
+    if(value<32 || value>126) return false;
+    return insert_text(&value,1);
+}
+
+bool EditorModel::insert_text(const char* text, std::size_t size) {
+    return insert_text_impl(text, size, false);
+}
+
+bool EditorModel::insert_text_atomic(const char* text, std::size_t size) {
+    return insert_text_impl(text, size, true);
+}
+
+bool EditorModel::insert_text_impl(const char* text, std::size_t size, bool atomic) {
+    if(!has_line_) return fail("PROGRAM EMPTY - INSERT LINE FIRST");
+    if(!text || !size || !utf8::valid(text,size)) return fail("INVALID UTF-8 INPUT");
+    for(std::size_t i=0;i<size;++i)
+        if(static_cast<unsigned char>(text[i])<32 || text[i]==127) return fail("INVALID TEXT INPUT");
+    if(size>document_.max_body_length()-length_) return fail(document_.max_body_length()<2047
+        ? "LINE TOO LONG FOR RAM PROGRAM STORAGE" : "SD LINE TOO LONG");
+    // Failure above leaves history grouping and every source byte untouched.
+    if(atomic) history_boundary();
+    const bool new_group=!history_group_matches(EditGroup::Insert);
+    if(new_group) capture_current(history_snapshot_);
+    std::memmove(body_+cursor_+size,body_+cursor_,length_-cursor_+1);
+    std::memcpy(body_+cursor_,text,size);cursor_+=size;length_+=size;
+    body_non_ascii_=body_non_ascii_ || utf8::has_non_ascii(text,size);
+    preferred_visual_column_=cursor_visual_column();line_dirty_=true;
+    if(new_group) record_edit(history_snapshot_,EditGroup::Insert);
+    else edit_group_cursor_=cursor_;
+    if(atomic) history_boundary();
+    ensure_visual_cursor_visible();error_="OK";return true;
 }
 
 bool EditorModel::insert_tab() {
     if (!has_line_) return fail("PROGRAM EMPTY - INSERT LINE FIRST");
     constexpr std::size_t kTabWidth = 4;
-    const std::size_t spaces = kTabWidth - cursor_ % kTabWidth;
+    const std::size_t spaces = kTabWidth - utf8::display_columns(body_,cursor_,screen_mode_) % kTabWidth;
     if (length_ + spaces > document_.max_body_length()) {
         return fail(document_.max_body_length() < 2047
             ? "LINE TOO LONG FOR RAM PROGRAM STORAGE"
@@ -632,12 +653,10 @@ bool EditorModel::backspace() {
     if (cursor_ == 0) return join_line(true);
     const bool new_group = !history_group_matches(EditGroup::Backspace);
     if (new_group) capture_current(history_snapshot_);
-    std::memmove(
-        body_ + cursor_ - 1,
-        body_ + cursor_,
-        length_ - cursor_ + 1);
-    --cursor_;
-    --length_;
+    const auto before=body_non_ascii_ ? utf8::previous(body_,length_,cursor_) : cursor_-1;
+    std::memmove(body_+before,body_+cursor_,length_-cursor_+1);
+    length_-=cursor_-before;cursor_=before;
+    body_non_ascii_=utf8::has_non_ascii(body_,length_);
     preferred_visual_column_ = cursor_visual_column();
     line_dirty_ = true;
     if (new_group) record_edit(history_snapshot_, EditGroup::Backspace);
@@ -652,11 +671,10 @@ bool EditorModel::delete_char() {
     if (cursor_ >= length_) return join_line(false);
     const bool new_group = !history_group_matches(EditGroup::Delete);
     if (new_group) capture_current(history_snapshot_);
-    std::memmove(
-        body_ + cursor_,
-        body_ + cursor_ + 1,
-        length_ - cursor_);
-    --length_;
+    const auto after=body_non_ascii_ ? utf8::next(body_,length_,cursor_) : cursor_+1;
+    std::memmove(body_+cursor_,body_+after,length_-after+1);
+    length_-=after-cursor_;
+    body_non_ascii_=utf8::has_non_ascii(body_,length_);
     preferred_visual_column_ = cursor_visual_column();
     line_dirty_ = true;
     if (new_group) record_edit(history_snapshot_, EditGroup::Delete);
@@ -774,7 +792,7 @@ bool EditorModel::split_line(std::int32_t new_number) {
                 number_, body_, new_number, "")) {
             return fail(document_.error());
         }
-        body_[0] = '\0';
+        body_[0] = '\0';body_non_ascii_=false;
         length_ = 0;
         number_ = new_number;
         // The new line occupies the old index; the existing line shifts down.
@@ -796,6 +814,7 @@ bool EditorModel::split_line(std::int32_t new_number) {
         ++index_;
     }
 
+    body_non_ascii_=utf8::has_non_ascii(body_,length_);
     cursor_ = preferred_visual_column_ = 0;
     line_dirty_ = false;
     record_edit(history_snapshot_, EditGroup::None);
@@ -880,7 +899,8 @@ bool EditorModel::join_line(bool previous) {
     std::memcpy(body_, combined.get(), length_ + 1u);
     if (previous) --index_;
     number_ = kept;
-    cursor_ = seam;
+    cursor_ = utf8::boundary(body_,length_,seam);
+    body_non_ascii_=utf8::has_non_ascii(body_,length_);
     preferred_visual_column_ = cursor_visual_column();
     line_dirty_ = false;
     record_edit(history_snapshot_, EditGroup::None);
@@ -954,6 +974,7 @@ void EditorModel::record_edit(
     const EditorHistorySnapshot& before,
     EditGroup group
 ) {
+    for(auto& entry:row_layouts_) entry.valid=false;
     // Allocate a new identity even after Undo. This prevents a divergent
     // edit from colliding with an older saved state at the same history depth.
     state_id_ = next_state_id_++;
@@ -972,18 +993,19 @@ void EditorModel::record_edit(
 bool EditorModel::restore_snapshot(
     const EditorHistorySnapshot& snapshot
 ) {
+    for(auto& entry:row_layouts_) entry.valid=false;
     if(snapshot.row_edit) {
         const char* rows[]={snapshot.body,snapshot.other_body};
         if(!document_.replace_source_rows(snapshot.line_index,snapshot.replace_rows,
                     rows,snapshot.restore_rows))return fail(document_.error());
         if(document_.line_count()==0) {
-            has_line_=false;line_dirty_=false;body_[0]=0;length_=cursor_=index_=0;
+            has_line_=false;line_dirty_=false;body_[0]=0;body_non_ascii_=false;length_=cursor_=index_=0;
             visual_top_={};cursor_screen_row_=0;cursor_screen_row_valid_=false;
             return true;
         }
         if(!load_index(std::min<std::size_t>(snapshot.focus_index,document_.line_count()-1),false))
             return false;
-        cursor_=std::min<std::size_t>(snapshot.focus_cursor,length_);
+        cursor_=utf8::boundary(body_,length_,snapshot.focus_cursor);
         preferred_visual_column_=cursor_visual_column();ensure_visual_cursor_visible();
         return true;
     }
@@ -997,7 +1019,7 @@ bool EditorModel::restore_snapshot(
         if (!locate_line(snapshot.focus_number, target, exact) || !exact)
             return fail("UNDO FOCUS LINE NOT FOUND");
         if (!load_index(target, false)) return false;
-        cursor_ = std::min<std::size_t>(snapshot.focus_cursor, length_);
+        cursor_ = utf8::boundary(body_,length_,snapshot.focus_cursor);
         preferred_visual_column_ = cursor_visual_column();
         ensure_visual_cursor_visible();
         error_ = "OK";
@@ -1020,7 +1042,7 @@ bool EditorModel::restore_snapshot(
     if (count == 0) {
         has_line_ = false;
         line_dirty_ = false;
-        body_[0] = '\0';
+        body_[0] = '\0';body_non_ascii_=false;
         length_ = cursor_ = preferred_visual_column_ = 0;
         index_ = 0;
         visual_top_ = {};
@@ -1038,7 +1060,7 @@ bool EditorModel::restore_snapshot(
     }
     if (!load_index(target, false)) return false;
     if (snapshot.existed && number_ == snapshot.line_number) {
-        cursor_ = std::min<std::size_t>(snapshot.cursor, length_);
+        cursor_ = utf8::boundary(body_,length_,snapshot.cursor);
         preferred_visual_column_ = cursor_visual_column();
         ensure_visual_cursor_visible();
     }
@@ -1176,7 +1198,7 @@ bool EditorModel::delete_line() {
     if (document_.line_count() == 0) {
         has_line_ = false;
         line_dirty_ = false;
-        body_[0] = '\0';
+        body_[0] = '\0';body_non_ascii_=false;
         length_ = cursor_ = preferred_visual_column_ = 0;
         index_ = 0;
         visual_top_ = {};
@@ -1209,7 +1231,7 @@ const char* EditorModel::find_case_insensitive(
                 break;
             }
         }
-        if (match) return text + i;
+        if (match && utf8::is_boundary(text,length,i) && utf8::is_boundary(text,length,i+needle)) return text + i;
     }
     return nullptr;
 }
@@ -1235,7 +1257,7 @@ const char* EditorModel::rfind_case_insensitive(
                 break;
             }
         }
-        if (match) return text + i;
+        if (match && utf8::is_boundary(text,length,i) && utf8::is_boundary(text,length,i+needle)) return text + i;
     }
     return nullptr;
 }
@@ -1246,7 +1268,7 @@ bool EditorModel::find(const char* term, bool next) {
     if (!commit()) return false;
     if (!next) {
         if (!term || !*term) return fail("EMPTY SEARCH");
-        std::snprintf(find_term_, sizeof(find_term_), "%s", term);
+        utf8::copy(find_term_, sizeof(find_term_), term);
     } else if (!*find_term_) {
         return fail("NO PREVIOUS SEARCH");
     }
@@ -1261,7 +1283,7 @@ bool EditorModel::find(const char* term, bool next) {
             return fail(document_.error());
         }
         const std::size_t start = i == index_
-            ? std::min(cursor_ + (next ? 1u : 0u), length)
+            ? (next ? utf8::next(source,length,cursor_) : cursor_)
             : 0;
         const char* match = find_case_insensitive(
             source, length, find_term_, start);
@@ -1343,11 +1365,11 @@ bool EditorModel::structured_replace(std::size_t first,std::size_t remove,
     if(!document_.replace_source_rows(first,remove,rows,insert))return fail(document_.error());
     record_edit(history_snapshot_,EditGroup::None);
     if(document_.line_count()==0) {
-        has_line_=false;line_dirty_=false;body_[0]=0;length_=cursor_=index_=0;
+        has_line_=false;line_dirty_=false;body_[0]=0;body_non_ascii_=false;length_=cursor_=index_=0;
         visual_top_={};cursor_screen_row_=0;cursor_screen_row_valid_=false;
     } else {
         if(!load_index(std::min(focus,document_.line_count()-1),false))return false;
-        cursor_=std::min(cursor,length_);preferred_visual_column_=cursor_visual_column();
+        cursor_=utf8::boundary(body_,length_,cursor);preferred_visual_column_=cursor_visual_column();
         ensure_visual_cursor_visible();
     }
     error_="OK";return true;

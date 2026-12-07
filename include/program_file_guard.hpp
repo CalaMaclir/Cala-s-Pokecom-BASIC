@@ -22,7 +22,8 @@ inline bool transfer_staging(const char* name) {
     name = file_paths::basename(name);
     return equal(name, "XMODEM.TMP") || equal(name, "XMODEM.BAK") ||
            equal(name, "YMODEM.TMP") || equal(name, "YMODEM.BAK") ||
-           equal(name, "HTTP.TMP") || equal(name, "HTTP.BAK");
+           equal(name, "HTTP.TMP") || equal(name, "HTTP.BAK") ||
+           equal(name, "BTOPP.TMP") || equal(name, "BTOPP.BAK");
 }
 inline bool session_staging(const char* name) {
     name = file_paths::basename(name);

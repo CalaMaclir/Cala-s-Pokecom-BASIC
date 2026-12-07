@@ -26,6 +26,8 @@ bool fail_read = false;
 bool fail_write = false;
 int mounts = 0;
 int unmounts = 0;
+unsigned gpio_initializations=0,gpio_directions=0,gpio_pullups=0,gpio_samples=0,sleep_calls=0;
+std::uint32_t last_sleep_ms=0;
 std::atomic<bool> hold_read{false};
 std::atomic<bool> read_entered{false};
 std::atomic<bool> release_read{false};
@@ -86,15 +88,24 @@ int fs_unmount(const char*) {
     root_registered = false;
     return unmount_fat(&filesystem);
 }
-void gpio_init(unsigned) {}
-void gpio_set_dir(unsigned, bool) {}
-void gpio_pull_up(unsigned) {}
-int gpio_get(unsigned) { return card ? 0 : 1; }
-void sleep_ms(std::uint32_t) {}
+void gpio_init(unsigned) { ++gpio_initializations; }
+void gpio_set_dir(unsigned, bool) { ++gpio_directions; }
+void gpio_pull_up(unsigned) { ++gpio_pullups; }
+int gpio_get(unsigned) { ++gpio_samples;return card ? 0 : 1; }
+void sleep_ms(std::uint32_t ms) { ++sleep_calls;last_sleep_ms=ms; }
 
 int main() {
     using namespace rmb::storage;
     assert(owner() == Owner::Firmware);
+    assert(card_present());
+    assert(gpio_initializations==1 && gpio_directions==1 && gpio_pullups==1 &&
+           gpio_samples==1 && sleep_calls==1 && last_sleep_ms==2);
+    assert(card_present_fast() && gpio_samples==2);
+    card=false;assert(!card_present_fast() && gpio_samples==3);card=true;
+    assert(gpio_initializations==1 && gpio_directions==1 && gpio_pullups==1 && sleep_calls==1);
+    // Fast samples do not replace the ordinary setup/settle contract.
+    assert(card_present() && gpio_samples==4 && gpio_initializations==2 &&
+           gpio_directions==2 && gpio_pullups==2 && sleep_calls==2 && last_sleep_ms==2);
     // Driver init failure must not unmount a FAT context with id -1.
     fail_init = true;
     assert(!init() && !available());

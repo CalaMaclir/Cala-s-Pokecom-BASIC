@@ -73,7 +73,7 @@ bool load_registry(DeviceRegistryCore& registry) {
 
     for (auto& record : stored.records) {
         record.name[sizeof(record.name) - 1] = '\0';
-        if (!is_keyboard_profile(record.profile)) continue;
+        if (!is_supported_profile(record.profile)) continue;
         registry.upsert(record.address, record.name, record.profile, record.address_type);
     }
     return true;

@@ -26,6 +26,7 @@ int sleep_calls = 0;
 int break_after_sleep_calls = -1;
 int runtime_reset_count = 0;
 bool storage_save_allowed = true;
+bool config_write_allowed = true;
 std::string host_config;
 std::string host_config_backup;
 rmb::audio::KeyClickMode host_key_click = rmb::audio::KeyClickMode::Low;
@@ -108,6 +109,7 @@ void collect_navigation_burst(
     }
     editor_in_burst = false;
 }
+int poll_char() { return -1; }
 int get_char() {
     if (editor_key_index == 0) reset_editor_draw_counters();
     if (editor_key_index < editor_keys.size()) {
@@ -117,6 +119,9 @@ int get_char() {
 }
 void clear_to_eol() {}
 ConsoleMode get_console_mode() { return ConsoleMode::Both; }
+// This fixture captures the LCD console; it has no separate serial terminal.
+bool terminal_console_enabled() { return false; }
+void serial_put_string_raw(const char*) {}
 void set_status_area_enabled(bool) {}
 void set_rtc_source(RtcSource) {}
 bool set_rtc_address(std::uint8_t) { return true; }
@@ -132,6 +137,7 @@ bool status_area_enabled() { return true; }
 void set_function_key_bar_enabled(bool) {}
 bool function_key_bar_enabled() { return true; }
 bool shift_held() { return false; }
+bool last_key_repeat() { return false; }
 bool caps_lock_enabled() { return false; }
 bool get_battery_status(int&, bool&) { return false; }
 InternalKeyboardDiagnostics get_internal_keyboard_diagnostics(bool) {
@@ -160,6 +166,11 @@ void draw_text_row(
     }
     if (row == 1 || row == 36) ++editor_status_row_draws;
 }
+void draw_legacy_text_row(int row,const char* text,std::uint32_t fg,std::uint32_t bg) {
+    draw_text_row(row,text,fg,bg);
+}
+void fill_legacy_rect(int,int,int,int,std::uint32_t) {}
+void draw_legacy_text_rect(int,int,int,int,const char*,std::uint32_t,std::uint32_t) {}
 void draw_text_span(
     int,
     int,
@@ -304,6 +315,7 @@ bool read_root_text(const char* name,char* output,std::size_t capacity) {
     std::memcpy(output,value.c_str(),value.size()+1); return true;
 }
 bool write_root_text(const char* name,const char* text) {
+    if(!config_write_allowed)return false;
     (std::strcmp(name,"RMBASIC.CFG")==0 ? host_config : host_config_backup)=text;
     return true;
 }
@@ -314,10 +326,14 @@ void shutdown() {}
 bool initialized() { return false; }
 bool connect(const char*, const char*) { return true; }
 bool connected() { return false; }
-bool file_server_start() { return true; }
-bool file_server_running() { return false; }
 }
-namespace rmb { std::size_t LineEditor::read(char* b, std::size_t, CommandHistory*, const char*) { b[0]=0; return 0; } }
+namespace rmb { std::size_t LineEditor::read_dialog(char* b,std::size_t n,const char* initial,input_hotkeys::EventOwner&) {return read(b,n,nullptr,initial);}
+std::size_t LineEditor::read_dialog(char* b,std::size_t n,const char* initial,input_hotkeys::EventOwner& owner,
+    const DialogPresentation&) {return read_dialog(b,n,initial,owner);}
+std::size_t LineEditor::read_input(char* b,std::size_t n) {return read(b,n);}
+std::size_t LineEditor::read_input(char* b,std::size_t n,InputContext) {return read_input(b,n);}
+std::size_t LineEditor::read(char* b,std::size_t n,CommandHistory* h,const char* s,InputPolicy) {return read(b,n,h,s);}
+std::size_t LineEditor::read(char* b, std::size_t, CommandHistory*, const char*) { b[0]=0; return 0; } }
 namespace rmb { std::size_t LineEditor::read(char* b, std::size_t n, CommandHistory* h, const char* s, bool) {return read(b,n,h,s);} }
 
 static rmb::Repl repl;
@@ -441,7 +457,7 @@ void editor_navigation_render_policy() {
         assert(program.read_line_text(0, number, body, actual_length));
         assert(std::string(body, actual_length) == source);
         editor_screen_rows.clear();
-        run_editor_navigation_case(program, {0xd5, 0xd2, kEscape}, 0);
+        run_editor_navigation_case(program, {0xd5, 0x01, kEscape}, 0);
         assert(editor_last_cursor_row == 3 && editor_last_cursor_column == 7);
     }
     {
@@ -530,6 +546,26 @@ int main(int argc, char** argv) {
     host_config="[ui]\nstatus=on\n"; // Missing setting defaults to LOW.
     repl.load_settings(); repl.apply_settings();
     assert(repl.settings_.key_click==rmb::audio::KeyClickMode::Low);
+
+    // Engine selection is independent of language mode, saved transactionally,
+    // and starts in VM when the setting is absent or invalid.
+    assert(repl.settings_.execution_engine==rmb::ExecutionEngine::VM);
+    editor_keys={0xb6,'\r'};editor_key_index=0;
+    repl.menu_execution_engine();
+    assert(repl.settings_.execution_engine==rmb::ExecutionEngine::Native);
+    assert(host_config.find("execution_engine=NATIVE\n")!=std::string::npos);
+    repl.settings_.execution_engine=rmb::ExecutionEngine::VM;
+    repl.load_settings();repl.apply_settings();
+    assert(repl.settings_.execution_engine==rmb::ExecutionEngine::Native);
+    editor_keys={0xb5,'\r'};editor_key_index=0;repl.menu_execution_engine();
+    assert(repl.settings_.execution_engine==rmb::ExecutionEngine::VM);
+    config_write_allowed=false;
+    editor_keys={0xb6,'\r',0xb1};editor_key_index=0;repl.menu_execution_engine();
+    assert(repl.settings_.execution_engine==rmb::ExecutionEngine::VM);
+    config_write_allowed=true;
+    host_config="[ui]\nexecution_engine=UNKNOWN\n";
+    repl.load_settings();repl.apply_settings();
+    assert(repl.settings_.execution_engine==rmb::ExecutionEngine::VM);
 
     for (int backend=0; backend<2; ++backend) {
     assert(repl.program_.initialize(backend ? rmb::ProgramStorageMode::SdCard : rmb::ProgramStorageMode::InternalRam));
@@ -806,7 +842,8 @@ int main(int argc, char** argv) {
         assert(repl.compiled_cache_.misses() == stale_misses + 1);
         assert(repl.compiled_cache_.revision() == repl.program_.revision());
     }
-    source({"DIM N(4096)"}); run("?");
+    source({"DIM N(16383)","N(16383)=123","PRINT N(16383)"}); run("123\r\n");
+    source({"DIM N(16384)"}); run("?");
     direct("PRINT 3", "3\r\n");
     source({"DIM T$(512)"}); run("?");
     direct("PRINT 3", "3\r\n");

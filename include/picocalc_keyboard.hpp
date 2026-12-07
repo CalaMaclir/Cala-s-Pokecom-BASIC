@@ -39,6 +39,8 @@ bool set_lcd_backlight(unsigned char value);
 bool get_lcd_backlight(unsigned char& value);
 bool set_keyboard_backlight(unsigned char value);
 bool get_keyboard_backlight(unsigned char& value);
+// Return the last good sample, requesting a rate-limited asynchronous refresh.
+// False means no valid sample since init(); temporary I2C failure keeps it.
 bool read_battery(int& percent, bool& charging);
 // Safe, non-FIFO version query. Zero means the MCU did not report a version.
 // Caches the reply until init/recovery; a pending key read schedules a later

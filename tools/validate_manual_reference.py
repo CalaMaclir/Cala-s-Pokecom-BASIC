@@ -16,6 +16,17 @@ STATEMENTS = {
     "PRINT": ("PRINT",),
     "INPUT": ("INPUT",),
     "DIM": ("DIM",),
+    "PRINT USING": ("PRINT", "USING",),
+    "REDIM": ("REDIM",),
+    "ERASE": ("ERASE",),
+    "CONST": ("CONST",),
+    "OPTION EXPLICIT": ("OPTION", "EXPLICIT",),
+    "OPEN": ("OPEN",),
+    "CLOSE": ("CLOSE",),
+    "PRINT #": ("PRINT",),
+    "INPUT #": ("INPUT",),
+    "LINE INPUT #": ("LINE", "INPUT",),
+
     "REM / apostrophe comment": ("REM",),
     "Single-line IF": ("IF", "THEN"),
     "Block IF / ELSEIF / ELSE / END IF": ("IF", "ELSEIF", "ELSE"),
@@ -36,6 +47,7 @@ STATEMENTS = {
     "FUNCTION": ("FUNCTION",),
     "END FUNCTION": ("FUNCTION",),
     "GLOBAL": ("GLOBAL",),
+    "LOCAL": ("LOCAL",),
     "RETURN expression - Structured FUNCTION return": ("RETURN",),
     "DATA": ("DATA",),
     "READ": ("READ",),
@@ -47,6 +59,12 @@ STATEMENTS = {
     "RANDOMIZE": ("RANDOMIZE",),
     "LOCATE": ("LOCATE",),
     "SCREEN": ("SCREEN",),
+    "SCREENMODE": ("SCREENMODE",),
+    "ON ERROR GOTO": ("ON", "ERROR", "GOTO"),
+    "RESUME": ("RESUME",),
+    "TRY": ("TRY",),
+    "CATCH": ("CATCH",),
+    "END TRY": ("END", "TRY"),
     "CLS statement": ("CLS",),
     "COLOR": ("COLOR",),
     "COLORHSV": ("COLORHSV",),
@@ -74,8 +92,9 @@ STATEMENTS = {
 }
 
 FUNCTIONS = (
+    "ERR", "ERL", "FORMAT$", "LBOUND", "UBOUND", "EOF",
     "ABS", "ACOS", "ASC", "ASIN", "ATAN2", "ATN", "CHR$", "CLAMP",
-    "COS", "DEG", "EXP", "I2CREAD", "INKEY", "INSTR", "INT", "LEFT$",
+    "COS", "DEG", "EXP", "CDBL", "CSNG", "CINT", "I2CREAD", "INKEY", "INSTR", "INT", "LEFT$",
     "LEN", "LN", "LOG", "MAX", "MID$", "MIN", "PI", "PLAYING", "POINT",
     "RAD", "RND", "RNDI", "RIGHT$", "SGN", "SIN", "SPC", "SQR", "STR$",
     "STRING$", "TAB", "TAN", "TIMER", "VAL",
@@ -166,7 +185,7 @@ def main() -> None:
     assert "Classic=対応 / Structured=対応" in markdown
     assert "Classic=共通 / Structured=共通" in markdown
     print(
-        "v0.94 manual reference validation: PASS - "
+        "v0.96 manual reference validation: PASS - "
         f"{len(entries)} entries, {len(entries)} compatibility markers, "
         f"{len(entries)} example sections"
     )

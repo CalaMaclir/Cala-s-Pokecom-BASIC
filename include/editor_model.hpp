@@ -5,6 +5,8 @@
 
 #include "editor_history.hpp"
 #include "program_store.hpp"
+#include "runtime_screen.hpp"
+#include "utf8_text_layout.hpp"
 
 namespace rmb {
 
@@ -52,6 +54,11 @@ public:
     );
 
     void set_history(EditorHistory* history) { history_ = history; }
+    void set_screen_mode(TextScreenMode mode) { screen_mode_=mode; ensure_visual_cursor_visible(); }
+    TextScreenMode screen_mode() const { return screen_mode_; }
+    utf8::VisualSlice visual_slice(const char* text, std::size_t length, std::size_t row) const {
+        return utf8::visual_slice(text,length,row,visible_body_columns_,screen_mode_);
+    }
 
     bool begin();
     void configure_viewport(
@@ -115,6 +122,9 @@ public:
     bool page_down();
 
     bool insert_char(char value);
+    bool insert_text(const char* text, std::size_t size);
+    // Complete IME commits form one history unit, independent of typing.
+    bool insert_text_atomic(const char* text, std::size_t size);
     // Insert spaces to the next logical four-column tab stop, atomically.
     bool insert_tab();
     bool outdent();
@@ -151,6 +161,15 @@ private:
     bool has_line_ = false;
     bool cursor_screen_row_valid_ = false;
     bool line_dirty_ = false;
+    bool body_non_ascii_ = false;
+    TextScreenMode screen_mode_ = TextScreenMode::Legacy;
+    struct RowLayout {
+        std::size_t index=0,length=0,width=0,rows=0;
+        TextScreenMode mode=TextScreenMode::Legacy;
+        bool valid=false;
+    };
+    mutable RowLayout row_layouts_[32]{};
+    void remember_layout(std::size_t index,const char* text,std::size_t length) const;
     // State IDs identify document contents, not edit depth. next_state_id_
     // never moves backwards during Undo, so a divergent branch cannot reuse
     // the saved state's identity.
@@ -176,6 +195,7 @@ private:
     bool structured_replace(std::size_t first,std::size_t remove,const char* const* rows,
                             std::size_t insert,std::size_t focus,std::size_t cursor);
     bool fail(const char* message);
+    bool insert_text_impl(const char* text, std::size_t size, bool atomic);
     void history_boundary();
     bool history_group_matches(EditGroup group) const;
     void capture_current(EditorHistorySnapshot& snapshot) const;

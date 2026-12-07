@@ -9,6 +9,9 @@
 #undef private
 #include "../src/core/repl.cpp"
 
+// This layout-only target does not construct runtime resources or link the VM.
+namespace rmb { VM::~VM() { assert(!direct_files_ && !direct_state_sram_ && !direct_state_psram_); } }
+
 namespace {
 std::array<std::string, 40> rows;
 std::array<std::uint32_t, 40> foregrounds, backgrounds;
@@ -40,6 +43,9 @@ void draw_text_row(int row, const char* text, std::uint32_t fg, std::uint32_t bg
     rows[row] = text;
     foregrounds[row] = fg; backgrounds[row] = bg;
 }
+void draw_legacy_text_row(int row, const char* text, std::uint32_t fg, std::uint32_t bg) {
+    draw_text_row(row,text,fg,bg);
+}
 }
 namespace rmb::storage {
 Owner owner() { return sd_owner; }
@@ -54,11 +60,14 @@ int main() {
     std::strcpy(repl.current_filename_, "PICOCALC_MAND.BAS");
     repl.program_dirty_ = true;
     repl.last_run_ms_ = 4709;
+    repl.settings_.execution_engine = rmb::ExecutionEngine::Native;
     repl.render_status();
     assert(rows[0].find("/PICOCALC_MAND.BAS*") != std::string::npos);
     assert(rows[0].find("BAT: 87%+") != std::string::npos);
     assert(rows[1] == "2026-09-21 15:44:32 WiFi:- CAPS:a");
-    assert(rows[2] == "CPU:ECO 75MHz CON:BOTH RUN:4.709s");
+    assert(rows[2].size() == 53);
+    assert(rows[2].find("CPU:ECO 75MHz CON:BOTH RUN:4.709s") == 0);
+    assert(rows[2].substr(47) == "Native");
     sd_owner = rmb::storage::Owner::UsbHost;
     repl.render_status();
     assert(rows[0].find("SD:USB") != std::string::npos);
@@ -72,17 +81,26 @@ int main() {
             assert(foregrounds[i] == foregrounds[0]);
         }
     }
-    for (auto hz : {75000000u, 100000000u, 150000000u}) {
+    for (auto hz : {75000000u, 100000000u, 150000000u, 200000000u}) {
         clock_hz = hz;
         for (auto mode : {rmb::platform::ConsoleMode::Lcd,
                           rmb::platform::ConsoleMode::Serial,
                           rmb::platform::ConsoleMode::Both}) {
             repl.settings_.console_mode = mode;
             repl.last_run_ms_ = 0xffffffffu;
-            repl.render_status(); // Includes maximum duration/width.
-            assert(rows[2].find(hz == 75000000 ? "CPU:ECO 75MHz" :
-                   hz == 100000000 ? "CPU:NORMAL 100MHz" :
-                   "CPU:FULL 150MHz") == 0);
+            for (auto engine : {rmb::ExecutionEngine::Native, rmb::ExecutionEngine::VM,
+                                rmb::ExecutionEngine::Native}) {
+                repl.settings_.execution_engine = engine;
+                repl.render_status(); // Includes maximum duration/width.
+                assert(rows[2].size() == 53);
+                assert(rows[2].find(hz == 75000000 ? "CPU:ECO 75MHz" :
+                       hz == 100000000 ? "CPU:NORMAL 100MHz" :
+                       hz == 150000000 ? "CPU:FULL 150MHz" : "CPU:EXP 200MHz") == 0);
+                assert(rows[2].find("RUN:71582:47.295s") != std::string::npos);
+                assert(rows[2][46] == ' ');
+                assert(rows[2].substr(47) == (engine == rmb::ExecutionEngine::Native
+                    ? "Native" : "    VM"));
+            }
         }
     }
     std::strcpy(

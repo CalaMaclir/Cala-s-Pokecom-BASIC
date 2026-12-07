@@ -3,7 +3,6 @@
 #include "mock_network.hpp"
 #include <cassert>
 #include <cstdio>
-namespace rmb::network { void file_server_stop() { mock_network::events.push_back("stop"); } }
 using namespace rmb::network;
 int main() {
     assert(!scan_start()); assert(init());

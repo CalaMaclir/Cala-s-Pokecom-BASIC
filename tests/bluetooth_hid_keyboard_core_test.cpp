@@ -30,6 +30,39 @@ int main() {
                 (caps != ((modifiers & 0x22) != 0) ? 'B' : 'b'));
         }
     }
+    for (auto layout : {KeyboardLayout::Us, KeyboardLayout::Jis}) {
+        for (bool caps : {false, true}) {
+            // Both Ctrl keys and either Shift combination normalize through
+            // the same dedicated event; HID report repetition is not a press.
+            for (std::uint8_t modifiers : {0x01, 0x10, 0x03, 0x12, 0x21, 0x30}) {
+                const std::uint8_t space = 0x2c;
+                assert(KeyboardCore::translate_usage(layout, space, modifiers, caps)
+                    == ToggleKana);
+                KeyboardCore hotkey;
+                hotkey.set_layout(layout); hotkey.set_caps_lock(caps);
+                hotkey.handle_report(modifiers, &space, 1, 0);
+                assert(hotkey.read_key(0) == ToggleKana);
+                assert(!hotkey.last_key_repeat());
+                hotkey.handle_report(modifiers, &space, 1, 1000);
+                assert(hotkey.read_key(1000) == -1);
+                assert(!KeyboardCore::repeatable(ToggleKana));
+                hotkey.handle_report(0, &space, 1, 1001);
+                assert(hotkey.read_key(1001) == -1); // Release Ctrl first.
+                hotkey.handle_report(0, nullptr, 0, 1002);
+                hotkey.handle_report(modifiers, &space, 1, 1003);
+                assert(hotkey.read_key(1003) == ToggleKana);
+                assert(!hotkey.last_key_repeat());
+            }
+        }
+    }
+    KeyboardCore plain_space;
+    const std::uint8_t space = 0x2c;
+    plain_space.handle_report(0, &space, 1, 0);
+    assert(plain_space.read_key(0) == ' ' && !plain_space.last_key_repeat());
+    assert(plain_space.read_key(400) == ' ' && plain_space.last_key_repeat());
+    plain_space.handle_report(0, nullptr, 0, 401);
+    assert(plain_space.read_key(1000) == -1);
+
     KeyboardCore core;
 
     const std::uint8_t a[] = {0x04};
@@ -103,5 +136,18 @@ int main() {
     core.handle_report(0x02, jis_ro, 1, 3900);
     assert(core.read_key(3900) == '_');
 
+    core.reset();
+    const std::uint8_t down[] = {0x51};
+    core.handle_report(0x02, down, 1, 4000);
+    core.handle_report(0, nullptr, 0, 4001); // Release precedes queue drain.
+    assert(!core.shift_held());
+    assert(core.read_key(4002) == 0xb6);
+    assert(core.last_key_shift());
+    core.handle_report(0, down, 1, 4003);
+    core.handle_report(0x02, down, 1, 4004); // Later Shift must not alter event.
+    assert(core.read_key(4005) == 0xb6);
+    assert(!core.last_key_shift());
+    core.reset();
+    assert(!core.last_key_shift());
     return 0;
 }

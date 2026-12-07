@@ -11,6 +11,14 @@ namespace rmb {
 // stack and array costs.
 using BasicNumber = float;
 
+enum class ValueType : std::uint8_t { Single, Double, Integer, String };
+inline ValueType type_from_name(const char* name) {
+    const char* end=name;while(*end)++end;
+    if(end==name)return ValueType::Single;
+    return end[-1]=='#'?ValueType::Double:end[-1]=='%'?ValueType::Integer:
+           end[-1]=='$'?ValueType::String:ValueType::Single;
+}
+
 enum class OpCode : std::uint8_t {
     PUSH_NUM, PUSH_STR, LOAD, STORE,
     LOAD_NUM, LOAD_STR, STORE_NUM, STORE_STR,
@@ -83,7 +91,16 @@ enum class OpCode : std::uint8_t {
     IDIV_NUM, SHL_NUM, SHR_NUM, BXOR_NUM,
     EXIT_LOOP, // a: target PC; b: discard count; s: expected current-call FOR depth
     READ_DATA_NUM, READ_DATA_STR, RESTORE_DATA,
-    HALT
+    HALT,
+    // Append after HALT to preserve every v0.94 opcode ID. Cache format 7.
+    PUSH_TYPED, LOAD_TYPED, STORE_TYPED, NUMERIC_BINARY, NUMERIC_UNARY,
+    CALL_TYPED, FOR_TYPED_INIT, FOR_TYPED_CHECK, FOR_TYPED_INCR, INPUT_TYPED,
+    PRINT_FORMAT, REDIM_ARR, ERASE_ARR, ARRAY_BOUND,
+    FILE_OPEN, FILE_CLOSE, FILE_PRINT, FILE_INPUT, FILE_LINE_INPUT, FILE_EOF,
+    SNAPSHOT_STR,
+    ERROR_MARK, ERROR_ON, ERROR_RESUME, ERROR_TRY, ERROR_CATCH, ERROR_END_TRY,
+    SCREENMODE,
+    LAST = SCREENMODE
 };
 
 namespace FnId {
@@ -126,6 +143,12 @@ constexpr int LN = 35;
 constexpr int ASIN = 36;
 constexpr int ACOS = 37;
 constexpr int ATAN2 = 38;
+constexpr int CDBL = 60;
+constexpr int CSNG = 61;
+constexpr int CINT = 62;
+constexpr int FORMATS = 63;
+constexpr int LBOUND = 64, UBOUND = 65, EOF_FILE = 66;
+constexpr int ERR = 67, ERL = 68;
 constexpr int TIMER = 40;
 constexpr int RANDOMIZE = 41;
 constexpr int INKEY = 42;
@@ -201,7 +224,8 @@ constexpr std::size_t kMaxLineMap = 256;
 // Keep runtime DATA values in the existing SRAM pools, not in PSRAM.
 struct DataItem {
     std::uint16_t reference=0;
-    static constexpr std::uint16_t kIndexMask=0x3fffu, kStringTag=0x4000u;
+    static constexpr std::uint16_t kIndexMask=0x3fffu, kStringTag=0x4000u,
+        kDoubleTag=0x8000u, kIntegerTag=0xc000u;
     unsigned type() const { return reference>>14; }
     std::uint16_t index() const { return reference&kIndexMask; }
 };
@@ -213,6 +237,7 @@ constexpr std::size_t kMaxDataItems=4096;
 struct Symbol {
     char name[kSymbolNameLength] = {};
     bool is_string = false;
+    ValueType type = ValueType::Single;
 };
 
 struct LinePc {
@@ -230,9 +255,21 @@ struct FunctionInfo {
     std::int32_t entry_pc=0, end_pc=0, source_row=0, end_row=0;
     std::uint64_t global_mask=0;
     std::uint16_t parameter_count=0, local_count=0, numeric_local_count=0, string_local_count=0;
+    std::uint16_t double_local_count=0, integer_local_count=0;
     bool returns_string=false, has_return=false, body_started=false;
     LocalSymbol* locals=nullptr;
-    std::size_t frame_bytes() const { return numeric_local_count*sizeof(BasicNumber)+string_local_count*128u; }
+    ValueType return_type() const { return type_from_name(name); }
+    std::size_t slots(ValueType type) const {
+        return type==ValueType::Double?double_local_count:type==ValueType::Integer?integer_local_count:
+               type==ValueType::String?string_local_count:numeric_local_count;
+    }
+    std::size_t double_offset() const {
+        const auto bytes=numeric_local_count*sizeof(BasicNumber);
+        return double_local_count?(bytes+7u)&~std::size_t{7u}:bytes;
+    }
+    std::size_t integer_offset() const { return double_offset()+double_local_count*sizeof(double); }
+    std::size_t string_offset() const { return integer_offset()+integer_local_count*sizeof(std::int32_t); }
+    std::size_t frame_bytes() const { return string_offset()+string_local_count*128u; }
 };
 struct SourceRowPc {
     std::int32_t row = 0, pc = 0, function_id = -1;
@@ -258,6 +295,13 @@ struct CompiledProgram {
 
     BasicNumber number_pool[kNumberPoolSize] = {};
     std::size_t number_count = 0;
+    // Extra literal pools are bounded, owned SRAM, allocated only when used.
+    double* double_pool=nullptr;
+    std::int32_t* integer_pool=nullptr;
+    std::size_t double_count=0, integer_count=0;
+    std::int32_t intern_double(double value);
+    std::int32_t intern_integer(std::int32_t value);
+    bool reserve_typed_numbers(std::size_t doubles,std::size_t integers);
 
     char string_pool[kStringPoolSize] = {};
     std::size_t string_used = 1;

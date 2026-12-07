@@ -48,6 +48,13 @@ int main() {
     assert(registry.find(keyboard, found));
     assert(std::strcmp(found.name, "K380") == 0);
 
+    assert(!registry.upsert(keyboard, "PC", Profile::FilePush));
+    assert(registry.find(keyboard, found) && found.profile==Profile::HidKeyboard);
+    registry.clear();
+    assert(registry.upsert(legacy,"PC",Profile::FilePush));
+    assert(registry.find(legacy,found) && found.profile==Profile::FilePush);
+    assert(!registry.upsert(legacy,"K380",Profile::HidKeyboard));
+    assert(registry.find(legacy,found) && found.profile==Profile::FilePush);
     registry.clear();
     assert(registry.count() == 0);
     return 0;

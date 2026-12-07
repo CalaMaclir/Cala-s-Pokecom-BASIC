@@ -48,7 +48,8 @@ int main() {
     assert(source.find("{\"Diagnostics\", ControlAction::None", control_center) < file_transfer);
     assert(source.find("{\"Serial Config\", ControlAction::SerialConfig", control_center) < file_transfer);
     assert(source.find("{\"File Transfer\", ControlAction::FileTransfer", control_center) < file_transfer);
-    assert(source.find("selectable(items[scroll.selected])", control_center) < file_transfer);
+    assert(source.find("root.open(menu_window::bounds", control_center) < file_transfer);
+    assert(source.find("items[i].action!=ControlAction::None,items[i].action==ControlAction::None", control_center) < file_transfer);
     assert(source.substr(control_center, file_transfer - control_center).find("...") ==
            std::string::npos);
     assert(source.find("menu_transfer_performance();", control_center) <

@@ -1,35 +1,32 @@
 # Examples
 
-| Category | Files |
-|---|---|
-| Version 0.85 long-line／PCG／audio | `CPB_V085_LONG_LINE_MEGADEMO.BAS`, `CPB_BACH_MEGADEMO.BAS` |
-| Graphics | `graphics.bas`, `Lissajous_Gallery.BAS`, `mandel_graphics.bas`, `julia_graphics.bas` |
-| 3D | `3dhat.bas`, `3dhat_mesh.bas` |
-| Benchmark | `mandel_text.bas`, `picocalc_mand.bas` |
-| Basics | `hello.bas`, `v06_features.bas` |
+`examples/` は **Cala's Pokecom BASIC の利用者向けデモプログラム**です。
+このdirectoryはpublic repositoryとRelease packageへ公開します。
+回帰テスト、性能測定、意図的なエラー／BREAK確認などのdevelopment専用fixtureは含めません。
 
-`CPB_V085_LONG_LINE_MEGADEMO.BAS` requires SD CARD or INTERNAL PSRAM backend in v0.92. Its line 100 body is exactly 2,047 characters and demonstrates indexed-color 8×8 PCG tiles combined into a 16×16 animated character, 3 voice MML, and graphics. The PicoCalc interactive line editor cannot enter this line directly; transfer the file to SD and use `LOAD`, then edit with the full-screen Editor if needed.
-
-
-
-## Version 0.92: modes and operations
-
-Copy BAS files with their subdirectories to FAT32 SD. Files can navigate them. LOAD the desired source, RUN; unchanged repeated RUN tests cache. Stored Structured source is edited using EDIT or Editor > New Program > Structured BASIC. Display numbers are not part of BAS. Normal examples must finish; error/BREAK cases below intentionally do not.
-
-| Kind | Files | Expected / operation |
+| Folder | Purpose | Programs |
 |---|---|---|
-| Normal Structured | structured/square.bas | 144 |
-| Normal Structured | structured/wrap.bas | [CPB] |
-| Normal Structured | structured/local_scope.bas | 16 / 100 |
-| Normal Structured | structured/global_scope.bas | 10 / 30 / 30 |
-| Normal Structured | structured/factorial.bas | 120 |
-| Normal Structured | structured/block_if.bas | GOOD |
-| Intentional error | structured/depth_limit.bas | FUNCTION CALL DEPTH, row2, function DEEP, depth16; then RUN square |
-| BREAK | structured/break_cleanup.bas | Esc to stop; then RUN square to check cleanup |
-| Benchmark | stage3/arithmetic-*.bas / numeric-*.bas / fractal-*.bas | A Classic / B colon / C physical rows / D FUNCTION: equivalent output or pixel/color result across variants |
-| Benchmark | stage3/tiny-function.bas | call overhead; preserve source and CPU/storage for comparisons |
-| Compatibility | stage3/compatibility.bas | recursion/local/string/global checks; final ROUNDING() is -1 |
-| Intentional error | stage3/diagnostic.bas | row/function/caller diagnostic; then RUN a valid example |
-| BREAK | stage3/break-loop.bas | Esc/Ctrl-C stop and prompt recovery |
+| `basic/` | 基本構文・主要機能の導入 | `hello.bas`, `v06_features.bas` |
+| `graphics/` | 2D graphics／3D描画 | `graphics.bas`, `Lissajous_Gallery.BAS`, `3dhat.bas`, `3dhat_mesh.bas` |
+| `fractals/` | Mandelbrot／Julia等の描画・text表現 | `mandel_graphics.bas`, `julia_graphics.bas`, `mandel_text.bas`, `picocalc_mand.bas` |
+| `music/` | MML／複数voice | `CPB_BACH_MEGADEMO.BAS` |
+| `showcase/` | 複数機能を組み合わせた大規模demo | `CPB_V085_LONG_LINE_MEGADEMO.BAS` |
+| `structured/` | Structured BASICの正常終了例 | `square.bas`, `wrap.bas`, `local_scope.bas`, `global_scope.bas`, `factorial.bas`, `block_if.bas` |
 
-Benchmark source loops/resolution/precision are unchanged. PROFILE OFF for timings, COUNT in separate runs. RUN display measures VM execution, not compile/cache-only latency. Host values are not device timings. Source capacities and IL1536/string pool6144 remain relevant. Mega-demo long lines require SD or INTERNAL PSRAM in v0.92; SRAM fallback cannot hold2047 characters. Graphics/audio require the PicoCalc display/audio hardware; classic hello prints a greeting. Config ships with empty SSID/password.
+## Structured BASIC expected results
+
+| File | Expected |
+|---|---|
+| `structured/square.bas` | `144` |
+| `structured/wrap.bas` | `[CPB]` |
+| `structured/local_scope.bas` | `16` / `100` |
+| `structured/global_scope.bas` | `10` / `30` / `30` |
+| `structured/factorial.bas` | `120` |
+| `structured/block_if.bas` | `GOOD` |
+
+BAS fileはdirectory構造を保ったままFAT32 SDへcopyし、Filesまたは`LOAD`から実行できます。
+Graphics／3D／audio系はPicoCalc実機のdisplay／audio hardwareを使用します。
+
+`showcase/CPB_V085_LONG_LINE_MEGADEMO.BAS` のline 100 bodyは2,047 charactersです。
+長いsourceを含むためSD CARDまたはINTERNAL PSRAM backendでの利用を推奨します。
+`RMBASIC.CFG` は設定例としてrootに残しています。

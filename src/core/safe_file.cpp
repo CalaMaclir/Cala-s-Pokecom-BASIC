@@ -1,3 +1,4 @@
+#include "storage.hpp"
 #include "safe_file.hpp"
 #include "file_path.hpp"
 
@@ -73,8 +74,10 @@ bool SafeFileWriter::open(const char* name, const char* staging, const char* roo
         return false;
     }
     error_ = "SD WRITE ERROR";
+    storage::notify_content_write(target_);
     file_ = std::fopen(temp_, "wb");
     owns_temp_ = file_ != nullptr;
+    sealed_ = false;
     bytes_ = 0;
     return file_ != nullptr;
 }
@@ -87,14 +90,21 @@ bool SafeFileWriter::write(const std::uint8_t* data, std::size_t size) {
     return true;
 }
 
-bool SafeFileWriter::commit() {
+bool SafeFileWriter::seal() {
+    if(sealed_)return owns_temp_;
     if (!file_) return false;
     error_ = "SD WRITE ERROR";
     bool ok = std::fflush(file_) == 0;
     if (std::fclose(file_) != 0) ok = false;
     file_ = nullptr;
-    if (!ok) return false;
+    sealed_=ok;
+    return ok;
+}
 
+bool SafeFileWriter::commit() {
+    if(!seal())return false;
+
+    storage::notify_content_write(target_);
     const bool had_old = !absent(target_);
     if (had_old && std::rename(target_, backup_) != 0) return false;
     if (std::rename(temp_, target_) != 0) {
@@ -103,6 +113,7 @@ bool SafeFileWriter::commit() {
         return false;
     }
     owns_temp_ = false;
+    sealed_ = false;
     if (had_old && std::remove(backup_) != 0)
         error_ = "COMPLETE - OLD FILE IN BACKUP";
     else
@@ -111,6 +122,7 @@ bool SafeFileWriter::commit() {
 }
 
 void SafeFileWriter::abort() {
+    sealed_ = false;
     if (file_) { std::fclose(file_); file_ = nullptr; }
     if (owns_temp_) {
         if (std::remove(temp_) != 0)

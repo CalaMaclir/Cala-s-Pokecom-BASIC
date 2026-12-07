@@ -18,6 +18,11 @@
 #include <sys/stat.h>
 
 namespace rmb {
+namespace {
+int remove_notified(const char* path) { storage::notify_content_write(path);return std::remove(path); }
+int rename_notified(const char* source,const char* target) { storage::notify_content_write(source,target);return std::rename(source,target); }
+}
+
 bool ProgramStore::saved_source_present() const {
     if (!*filename_) return true;
     if (!storage::available() || !storage::try_lock()) return false;
@@ -151,7 +156,7 @@ bool work_file_name(const char* name) {
 }
 void remove_work(const char* root,const char* name) {
     if(!work_file_name(name)) return;
-    char path[192]; std::snprintf(path,sizeof(path),"%s%s",root,name); std::remove(path);
+    char path[192]; std::snprintf(path,sizeof(path),"%s%s",root,name); remove_notified(path);
 }
 }
 ProgramStore::~ProgramStore() {
@@ -1030,9 +1035,9 @@ bool ProgramStore::write_session(
         char stale[192];
         struct stat value;
         std::snprintf(stale,sizeof(stale),"%sRMBSES.TMP",root_);
-        if(stat(stale,&value)==0) std::remove(stale);
+        if(stat(stale,&value)==0) remove_notified(stale);
         std::snprintf(stale,sizeof(stale),"%sRMBSES.BAK",root_);
-        if(stat(stale,&value)==0) std::remove(stale);
+        if(stat(stale,&value)==0) remove_notified(stale);
     }
     SafeFileWriter writer;
     if(!writer.open("RMBASIC.SES","RMBSES",root_))
@@ -1052,7 +1057,8 @@ bool ProgramStore::preserve_unverified_work_locked() {
         char name[80]={};
         while(dirent* entry=readdir(directory)) {
             if(work_file_name(entry->d_name)) {
-                std::snprintf(name,sizeof(name),"%s",entry->d_name);break;
+                // work_file_name has verified exactly 12 filename bytes.
+                std::memcpy(name,entry->d_name,13);break;
             }
         }
         closedir(directory);
@@ -1068,7 +1074,7 @@ bool ProgramStore::preserve_unverified_work_locked() {
                 selected=true;++serial;break;
             }
         }
-        if(!selected||std::rename(source,target)!=0)
+        if(!selected||rename_notified(source,target)!=0)
             return fail("SESSION PRESERVATION ERROR");
     }
 }
@@ -1082,8 +1088,9 @@ bool ProgramStore::cleanup_orphans_locked(
         if(!work_file_name(name))continue;
         if((active_work&&program_files::equal(name,active_work))||
            (session_work&&program_files::equal(name,session_work)))continue;
-        char path[192];std::snprintf(path,sizeof(path),"%s%s",root_,name);
-        std::remove(path); // best effort: never invalidate the protected source
+        char path[192];
+        if(!file_paths::physical(root_,name,path,sizeof(path)))continue;
+        remove_notified(path); // best effort: never invalidate the protected source
     }
     closedir(directory);
     return true;
@@ -1160,17 +1167,17 @@ bool ProgramStore::recover_session_locked(ProgramStorageMode mode) {
     std::snprintf(backup,sizeof(backup),"%sRMBSES.BAK",root_);
     std::snprintf(temp,sizeof(temp),"%sRMBSES.TMP",root_);
     if(!valid) {
-        std::remove(temp);std::remove(backup);
+        remove_notified(temp);remove_notified(backup);
         return fail("NO VALID SD SESSION");
     }
     if(from_backup) {
-        std::remove(target);
-        if(std::rename(backup,target)!=0)
+        remove_notified(target);
+        if(rename_notified(backup,target)!=0)
             return fail("SESSION RECOVERY ERROR");
     } else {
-        std::remove(backup);
+        remove_notified(backup);
     }
-    std::remove(temp);
+    remove_notified(temp);
     SdProgramStore* old=sd_;
     sd_=next.release();source_mode_=sd_->source_mode;count_=count;bytes_=bytes;backend_=ProgramBackend::Sd;
     invalidate_sd_cache();

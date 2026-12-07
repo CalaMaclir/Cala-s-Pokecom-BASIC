@@ -1152,7 +1152,7 @@ bool connected_to_locked(const std::uint8_t address[6], std::uint8_t address_typ
            same_address(identity_address, address);
 }
 
-std::size_t paired_devices_locked(bluetooth_manager::PairedDeviceInfo* output, std::size_t capacity) {
+std::size_t paired_devices_locked(bluetooth_manager::PairedDeviceInfo* output, std::size_t capacity, bool connected_only) {
     std::size_t count = 0;
     for (int i = 0; i < le_device_db_max_count() && count < capacity; ++i) {
         int type = 0xff;
@@ -1168,7 +1168,7 @@ std::size_t paired_devices_locked(bluetooth_manager::PairedDeviceInfo* output, s
             bluetooth::lookup_device(
                 address, record, static_cast<std::uint8_t>(type)) &&
             record.profile == bluetooth::Profile::BleKeyboard;
-        if (!known_ble) continue;
+        if (!known_ble || (connected_only && !connected_to_locked(address,static_cast<std::uint8_t>(type)))) continue;
         auto& item = output[count++];
         item = bluetooth_manager::PairedDeviceInfo{};
         std::memcpy(item.address, address, sizeof(item.address));
@@ -1308,6 +1308,7 @@ bluetooth_hid::KeyboardLayout layout() {
 }
 
 bool last_key_repeat() { return keyboard.last_key_repeat(); }
+bool last_key_shift() { return keyboard.last_key_shift(); }
 
 int read_key() {
     if (!wireless::initialized()) return -1;

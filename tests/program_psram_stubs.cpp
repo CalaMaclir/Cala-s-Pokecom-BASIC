@@ -14,6 +14,7 @@ detail::RegionAllocator<kAllocatableClientCount> allocator(
     static_cast<std::uint32_t>(memory.size() - 16u));
 bool enabled = true;
 int fail_write_after = 0;
+void (*exclusive_observer)() = nullptr;
 DeviceInfo device = [] {
     DeviceInfo value;
     value.initialized = true;
@@ -24,10 +25,10 @@ DeviceInfo device = [] {
 }();
 
 bool allocatable(Client client) {
-    return client >= Client::EditorHistory && client <= Client::AudioCache;
+    return (client >= Client::EditorHistory && client <= Client::AudioCache) || client==Client::FontCache || client==Client::TextOverlay;
 }
 std::size_t slot(Client client) {
-    return static_cast<std::size_t>(client) - 1u;
+    return client>=Client::FontCache ? static_cast<std::size_t>(client)-2u : static_cast<std::size_t>(client)-1u;
 }
 }
 
@@ -37,6 +38,7 @@ bool init() {
     return enabled;
 }
 bool reprobe() {
+    if(exclusive_observer) exclusive_observer();
     device.available = enabled;
     return enabled && allocator.active_count() == 0;
 }
@@ -47,6 +49,7 @@ void test_set_available(bool value) {
     device.available = value;
 }
 void test_fail_write_after(int n) { fail_write_after = n; }
+void test_set_exclusive_observer(void (*observer)()) { exclusive_observer=observer; }
 
 void clock_changed() {}
 const DeviceInfo& info() { return device; }
@@ -58,7 +61,7 @@ bool claim(
     std::uint32_t& base,
     std::uint32_t& allocated
 ) {
-    if(!allocatable(client)) {
+    if(!enabled || !allocatable(client)) {
         base=allocated=0;
         return false;
     }
@@ -72,7 +75,7 @@ void release(Client client) {
 Client owner() {
     if(allocator.active_count()!=1) return Client::None;
     for(std::size_t i=0;i<kAllocatableClientCount;++i)
-        if(allocator.active(i)) return static_cast<Client>(i+1u);
+        if(allocator.active(i)) return i>=6u ? static_cast<Client>(i+2u) : static_cast<Client>(i+1u);
     return Client::None;
 }
 
@@ -84,6 +87,8 @@ const char* client_name(Client client) {
     case Client::DirectState: return "DIRECT STATE";
     case Client::CompiledCache: return "COMPILED CACHE";
     case Client::AudioCache: return "AUDIO CACHE";
+    case Client::FontCache: return "FONT CACHE";
+    case Client::TextOverlay: return "TEXT OVERLAY";
     case Client::Diagnostic: return "DIAGNOSTIC";
     default: return "IDLE";
     }
@@ -133,6 +138,7 @@ bool run_diagnostic(
     ProgressCallback,
     void*
 ) {
+    if(exclusive_observer) exclusive_observer();
     result={};
     return false;
 }
