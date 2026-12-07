@@ -14,9 +14,11 @@ spec.loader.exec_module(module)
 
 class AcceptanceTests(unittest.TestCase):
     def test_current_product_matches_accepted_candidate(self):
-        record=json.loads((ROOT/'docs/release/v0.94-hardware-acceptance.json').read_text())
+        config=json.loads((ROOT/'docs/release/current-publication.json').read_text())
+        record=json.loads((ROOT/config['hardware_acceptance']).read_text())
         self.assertTrue(module.accepted_product_matches(ROOT,record))
-        self.assertEqual(record['accepted_source'],'e49d1d69755ca5814c1a894cdbcadde5066ea8ce')
+        self.assertEqual(record['version'],config['version'])
+        self.assertEqual(record['accepted_source'],config['accepted_source'])
 
     def test_changes_cannot_inherit_acceptance(self):
         with tempfile.TemporaryDirectory() as directory:
