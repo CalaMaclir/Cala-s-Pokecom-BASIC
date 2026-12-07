@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import posixpath
 import re
 import struct
 import sys
@@ -50,6 +51,19 @@ def workflow_inputs(config):
     assert re.fullmatch(r'[0-9a-f]{40}',sdk_commit)
     print(f'version={version}\npico_sdk_commit={sdk_commit}')
 
+def rewrite_release_links(body, tag):
+    def link(match):
+        destination=urllib.parse.urlsplit(match.group(1))
+        if destination.scheme or destination.netloc or not destination.path or destination.path.startswith('/'):
+            return match.group(0)
+        path=posixpath.normpath(posixpath.join('docs/release',urllib.parse.unquote(destination.path)))
+        assert path.startswith('docs/') and (ROOT/path).resolve().is_relative_to(ROOT/'docs'), ('release link outside docs',match.group(1))
+        assert (ROOT/path).is_file(), ('missing release link target',path)
+        blob=f'/{REPO}/blob/{tag}/{urllib.parse.quote(path,safe="/")}'
+        url=urllib.parse.urlunsplit(('https','github.com',blob,destination.query,destination.fragment))
+        return f']({url})'
+    return re.sub(r'\]\(([^\s)]+)\)',link,body)
+
 def source_audit(config):
     assert not (ROOT/'testbas').exists(), 'development-only test fixture directory in public source'
     manifest=json.loads((ROOT/config['source_manifest']).read_text())
@@ -85,6 +99,17 @@ def source_audit(config):
     print('Public source audit PASS:',len(files),'blobs,',links,'current local Markdown links')
     return len(files),links
 
+def validate_public_package(package,version):
+    if int(version.split('.')[0])>=1:
+        from validate_release_package import stable_public_path
+        manifest=json.loads(package['build/firmware-manifest.json'])
+        assert manifest['update_channel']=='stable','public release requires a Stable package'
+        validator_path='tools/validate_release_package.py'
+        assert package[validator_path]==(ROOT/validator_path).read_bytes(),'package validator differs from public preparation'
+        excluded=sorted(path for path in package if not stable_public_path(path,version))
+        assert not excluded,('non-public Stable package files',excluded)
+    return validate(package)
+
 def prepare(config):
     assert os.environ['GITHUB_REPOSITORY']==REPO
     files,links=source_audit(config)
@@ -96,7 +121,7 @@ def prepare(config):
     zip_name=config['artifact_name']+'.zip'
     (OUT/zip_name).write_bytes(data)
     package=read_package(OUT/zip_name)
-    result=validate(package)
+    result=validate_public_package(package,config['version'])
     with zipfile.ZipFile(OUT/zip_name) as z:assert z.testzip() is None,'ZIP CRC'
     fw=json.loads(package['build/firmware-manifest.json'])
     assert fw['checkout_sha']==fw['branch_head_sha']==config['development_source']
@@ -160,14 +185,13 @@ def prepare(config):
     names.append('SHA256SUMS.txt')
     public_sha=os.environ['GITHUB_SHA']
     body=(ROOT/f'docs/release/v{config["version"]}-release-notes.md').read_text()
-    body=re.sub(r'\]\(([^:/#)]+\.md)\)', lambda m: '](https://github.com/'+REPO+'/blob/'+config['tag']+'/docs/release/'+m.group(1)+')', body)
-    body=re.sub(r'\]\((v[^/()]+\.md)\)',lambda match:'](https://github.com/'+REPO+'/blob/'+public_sha+'/docs/release/'+match.group(1)+')',body)
+    body=rewrite_release_links(body,config['tag'])
     body+='\n\n## Release provenance\n\n'
     body+='- Public source commit: `'+public_sha+'`\n'
     body+='- Development source: `'+config['development_source']+'`\n'
     body+=f'- Verified FULL build: #{config["build_number"]} / run {config["run_id"]} / artifact {config["artifact_id"]}\n'
     body+='- Original ZIP SHA256: `'+config['zip_sha256']+'`\n'
-    accepted_at=record['accepted_at']
+    accepted_at=record.get('accepted_at') or record['accepted_date']
     accepted_build=record['accepted_build']
     body+=f'- Owner-accepted candidate: `{config["accepted_source"]}` / build #{accepted_build}, {accepted_at}. Publication product blobs and SDK match. Publication-build device test: {device_test}.\n'
     if accepted_uf2_sha256:
