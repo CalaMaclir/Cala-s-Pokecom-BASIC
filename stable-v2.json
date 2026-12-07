@@ -1,0 +1,22 @@
+{
+  "schema": "cpb-update-v2",
+  "channel": "stable",
+  "board": "pico2_w",
+  "version": "1.0",
+  "build": 1121,
+  "prerelease": false,
+  "hardware_acceptance": "USER_ACCEPTED_PRODUCT_SOURCE",
+  "tag": "v1.0.0",
+  "release_url": "https://github.com/CalaMaclir/Cala-s-Pokecom-BASIC/releases/tag/v1.0.0",
+  "source_sha": "8db7def300e33ac56e1685ccc6b11566da520e1d",
+  "public_source_sha": "34b8494f059a9e9eaf3675cb8671d8e989873ecf",
+  "uf2": {
+    "name": "Cala-Pokecom-BASIC-v1.0-pico2w.uf2",
+    "bytes": 3681280,
+    "sha256": "aa27d467e4c75f106c7f9844d6f6a6c07c24f421fa1c6a7939bf787cc9823798",
+    "url": "https://github.com/CalaMaclir/Cala-s-Pokecom-BASIC/releases/download/v1.0.0/Cala-Pokecom-BASIC-v1.0-pico2w.uf2"
+  },
+  "algorithm": "Ed25519",
+  "key_id": "cpb-ed25519-2026-01",
+  "signature": "f9c851e0304a2cd6ae43de33814afb7892fa293fd76d895a2c605fd77e7354395a8e06a298928c3acff33d60bad87e7a15c5189631239ce74ae8bba795947605"
+}
